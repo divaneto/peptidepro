@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PeptidePro — Premium Research Peptides</title>
+    <style>
+        :root {
+            --bg: #0a0e14;
+            --surface: #131820;
+            --surface-2: #1a1f2b;
+            --border: #252b38;
+            --text: #e0e4eb;
+            --text-secondary: #8b93a5;
+            --accent: #4dabf7;
+            --accent-glow: rgba(77, 171, 247, 0.25);
+            --accent-2: #20c997;
+            --accent-2-glow: rgba(32, 201, 151, 0.2);
+            --danger: #ff6b6b;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.5);
+            --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.3);
+            --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --font-mono: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse at 20% 20%, rgba(77, 171, 247, 0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 75% 60%, rgba(32, 201, 151, 0.03) 0%, transparent 55%),
+                radial-gradient(ellipse at 50% 80%, rgba(77, 171, 247, 0.03) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.5;
+        }
+
+        .app-container {
+            position: relative;
+            z-index: 1;
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(10, 14, 20, 0.85);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 0;
+            transition: var(--transition);
+        }
+        .header-inner {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.5rem;
+            letter-spacing: -0.4px;
+            color: #fff;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .logo-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: var(--radius-sm);
+            background: linear-gradient(135deg, var(--accent), #228be6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: #fff;
+            box-shadow: 0 0 24px var(--accent-glow);
+        }
+        .nav-links {
+            display: flex;
+            gap: 28px;
+            list-style: none;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: var(--transition);
+            position: relative;
+            padding: 4px 0;
+        }
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: #fff;
+        }
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--accent);
+            border-radius: 2px;
+            transition: width var(--transition);
+        }
+        .nav-links a:hover::after,
+        .nav-links a.active::after {
+            width: 100%;
+        }
+
+        .cart-btn {
+            position: relative;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all var(--transition);
+            white-space: nowrap;
+            font-family: var(--font);
+        }
+        .cart-btn:hover {
+            background: var(--surface);
+            border-color: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        .cart-count {
+            background: var(--accent);
+            color: #000;
+            font-weight: 700;
+            font-size: 0.75rem;
+            padding: 3px 9px;
+            border-radius: 50px;
+            min-width: 26px;
+            text-align: center;
+            transition: all var(--transition);
+        }
+        .cart-count.bump {
+            animation: bump 0.35s ease-out;
+        }
+        @keyframes bump {
+            0%, 100% { transform: scale(1); }
+            40% { transform: scale(1.45); }
+        }
+
+        .hero {
+            text-align: center;
+            padding: 60px 20px 40px;
+        }
+        .hero-badge {
+            display: inline-block;
+            background: rgba(77, 171, 247, 0.1);
+            border: 1px solid rgba(77, 171, 247, 0.25);
+            color: var(--accent);
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            padding: 6px 16px;
+            border-radius: 50px;
+            margin-bottom: 20px;
+        }
+        .hero h1 {
+            font-size: clamp(2rem, 4.5vw, 3rem);
+            font-weight: 800;
+            letter-spacing: -1px;
+            line-height: 1.2;
+            margin-bottom: 12px;
+            background: linear-gradient(135deg, #fff 30%, #b0c4de 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto 30px;
+        }
+
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 32px;
+            align-items: center;
+            justify-content: center;
+        }
+        .filter-btn {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 9px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all var(--transition);
+            font-family: var(--font);
+            white-space: nowrap;
+        }
+        .filter-btn:hover {
+            border-color: #555;
+            color: #fff;
+        }
+        .filter-btn.active {
+            background: rgba(77, 171, 247, 0.15);
+            border-color: var(--accent);
+            color: var(--accent);
+            font-weight: 600;
+            box-shadow: 0 0 16px var(--accent-glow);
+        }
+        .search-input {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 9px 18px;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            width: 220px;
+            outline: none;
+            transition: all var(--transition);
+            font-family: var(--font);
+        }
+        .search-input::placeholder {
+            color: #555;
+        }
+        .search-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 18px var(--accent-glow);
+        }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 20px;
+            padding-bottom: 60px;
+        }
+        .product-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            transition: all var(--transition);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .product-card:hover {
+            border-color: #3a4455;
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+        .product-card::before {
+            content: '';
+            position: absolute;
+            top: -40px;
+            right: -40px;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: var(--accent-glow);
+            filter: blur(40px);
+            opacity: 0;
+            transition: opacity var(--transition);
+        }
+        .product-card:hover::before {
+            opacity: 0.6;
+        }
+        .product-badge {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 50px;
+            z-index: 2;
+        }
+        .badge-new {
+            background: var(--accent-2);
+            color: #000;
+        }
+        .badge-popular {
+            background: var(--accent);
+            color: #000;
+        }
+        .badge-premium {
+            background: #fcc419;
+            color: #000;
+        }
+        .product-icon {
+            font-size: 2.5rem;
+            position: relative;
+            z-index: 1;
+        }
+        .product-category {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--accent);
+            font-weight: 600;
+            position: relative;
+            z-index: 1;
+        }
+        .product-name {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            position: relative;
+            z-index: 1;
+            color: #fff;
+        }
+        .product-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            position: relative;
+            z-index: 1;
+            flex-grow: 1;
+        }
+        .product-meta {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 1;
+        }
+        .product-meta span {
+            font-size: 0.72rem;
+            background: var(--surface-2);
+            padding: 4px 10px;
+            border-radius: 50px;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+        .product-price-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+            z-index: 1;
+        }
+        .product-price {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #fff;
+            font-family: var(--font-mono);
+            letter-spacing: -0.5px;
+        }
+        .add-to-cart-btn {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 50px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all var(--transition);
+            font-family: var(--font);
+            white-space: nowrap;
+        }
+        .add-to-cart-btn:hover {
+            background: #5bb8ff;
+            box-shadow: 0 0 22px var(--accent-glow);
+            transform: scale(1.04);
+        }
+        .add-to-cart-btn.in-cart {
+            background: var(--accent-2);
+            box-shadow: 0 0 18px var(--accent-2-glow);
+        }
+
+        .cart-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .cart-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .cart-sidebar {
+            position: fixed;
+            top: 0;
+            right: -440px;
+            width: 100%;
+            max-width: 420px;
+            height: 100vh;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            z-index: 210;
+            display: flex;
+            flex-direction: column;
+            transition: right 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: var(--shadow-lg);
+        }
+        .cart-sidebar.open {
+            right: 0;
+        }
+        .cart-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .cart-header h3 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+        .close-cart {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 50%;
+            transition: var(--transition);
+            line-height: 1;
+        }
+        .close-cart:hover {
+            background: var(--surface-2);
+        }
+        .cart-items {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .cart-item {
+            display: flex;
+            gap: 14px;
+            background: var(--surface-2);
+            padding: 14px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            align-items: center;
+        }
+        .cart-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .cart-item-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cart-item-price {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+        }
+        .cart-item-qty {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .qty-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: #fff;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 700;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font);
+            line-height: 1;
+        }
+        .qty-btn:hover {
+            border-color: var(--accent);
+            background: var(--surface-2);
+        }
+        .cart-item-remove {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 0.8rem;
+            padding: 6px;
+            border-radius: 50%;
+            transition: var(--transition);
+        }
+        .cart-item-remove:hover {
+            background: rgba(255, 107, 107, 0.15);
+        }
+        .cart-empty {
+            text-align: center;
+            color: var(--text-secondary);
+            padding: 40px 20px;
+            font-size: 0.95rem;
+        }
+        .cart-footer {
+            padding: 20px 24px;
+            border-top: 1px solid var(--border);
+        }
+        .cart-total-row {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            font-size: 1.1rem;
+            margin-bottom: 14px;
+        }
+        .cart-total-row span:last-child {
+            font-family: var(--font-mono);
+            color: var(--accent-2);
+        }
+        .checkout-btn {
+            width: 100%;
+            background: var(--accent-2);
+            color: #000;
+            border: none;
+            padding: 14px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all var(--transition);
+            font-family: var(--font);
+            letter-spacing: -0.2px;
+        }
+        .checkout-btn:hover {
+            box-shadow: 0 0 28px var(--accent-2-glow);
+            transform: scale(1.02);
+        }
+        .clear-cart-btn {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 10px;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 8px;
+            font-size: 0.8rem;
+            transition: var(--transition);
+            font-family: var(--font);
+        }
+        .clear-cart-btn:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--accent-2);
+            color: #000;
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            z-index: 300;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            white-space: nowrap;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .footer {
+            border-top: 1px solid var(--border);
+            text-align: center;
+            padding: 24px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            letter-spacing: 0.5px;
+        }
+        .disclaimer {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            margin-bottom: 40px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.5;
+        }
+        .disclaimer strong {
+            color: #fcc419;
+        }
+
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+            .product-grid {
+                grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+                gap: 14px;
+            }
+            .hero h1 {
+                font-size: 1.6rem;
+            }
+            .cart-sidebar {
+                max-width: 100%;
+                right: -100%;
+            }
+            .filter-bar {
+                gap: 8px;
+            }
+            .search-input {
+                width: 160px;
+            }
+        }
+        @media (max-width: 480px) {
+            .product-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .product-card {
+                padding: 16px;
+                gap: 8px;
+            }
+            .product-name {
+                font-size: 0.95rem;
+            }
+            .product-price {
+                font-size: 1.1rem;
+            }
+            .add-to-cart-btn {
+                padding: 8px 14px;
+                font-size: 0.75rem;
+            }
+            .header-inner {
+                padding: 0 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div class="header-inner">
+                <a href="#" class="logo">
+                    <div class="logo-icon">⚛️</div>
+                    PeptidePro
+                </a>
+                <nav>
+                    <ul class="nav-links">
+                        <li><a href="#" class="active">Shop</a></li>
+                        <li><a href="#">Research</a></li>
+                        <li><a href="#">Quality</a></li>
+                        <li><a href="#">Lab Supplies</a></li>
+                        <li><a href="#">Support</a></li>
+                    </ul>
+                </nav>
+                <button class="cart-btn" id="cartToggle" aria-label="Open cart">
+                    🛒 Cart <span class="cart-count" id="cartCount">0</span>
+                </button>
+            </div>
+        </header>
+
+        <section class="hero">
+            <div class="hero-badge">🔬 Research-Grade Peptides</div>
+            <h1>Premium Peptides for<br>Advanced Research</h1>
+            <p>High-purity lyophilized peptides with rigorous HPLC &amp; MS analysis. Trusted by laboratories worldwide for cutting-edge scientific investigation.</p>
+        </section>
+
+        <div class="filter-bar">
+            <button class="filter-btn active" data-filter="all">All Products</button>
+            <button class="filter-btn" data-filter="research">Research</button>
+            <button class="filter-btn" data-filter="metabolic">Metabolic</button>
+            <button class="filter-btn" data-filter="cosmetic">Cosmetic</button>
+            <button class="filter-btn" data-filter="blends">Blends</button>
+            <input type="text" class="search-input" id="searchInput" placeholder="🔍 Search peptides...">
+        </div>
+
+        <div class="disclaimer">
+            <strong>⚠️ For Research Use Only.</strong> These products are not for human consumption, diagnostic, or therapeutic use. All peptides are intended for <em>in vitro</em> laboratory research by qualified professionals. By purchasing, you acknowledge compliance with all applicable regulations.
+        </div>
+
+        <div class="product-grid" id="productGrid"></div>
+
+        <div class="footer">
+            &copy; 2026 PeptidePro Research Supplies. All products for laboratory research use only. &nbsp;|&nbsp; HPLC ≥98% Purity Guaranteed.
+        </div>
+    </div>
+
+    <div class="cart-overlay" id="cartOverlay"></div>
+
+    <aside class="cart-sidebar" id="cartSidebar">
+        <div class="cart-header">
+            <h3>🛒 Your Cart</h3>
+            <button class="close-cart" id="closeCart" aria-label="Close cart">&times;</button>
+        </div>
+        <div class="cart-items" id="cartItems">
+            <div class="cart-empty">Your cart is empty.<br>Add research peptides to get started.</div>
+        </div>
+        <div class="cart-footer">
+            <div class="cart-total-row">
+                <span>Total (USD):</span>
+                <span id="cartTotal">$0.00</span>
+            </div>
+            <button class="checkout-btn" id="checkoutBtn">Proceed to Checkout</button>
+            <button class="clear-cart-btn" id="clearCartBtn">Clear Cart</button>
+        </div>
+    </aside>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (function() {
+            const products = [{
+                id: 'bpc157',
+                name: 'BPC-157',
+                category: 'research',
+                icon: '🧬',
+                badge: 'popular',
+                desc: 'Body Protection Compound. Widely studied for tissue repair and angiogenesis research.',
+                purity: '≥99%',
+                mass: 'C₆₂H₉₈N₁₆O₂₂',
+                size: '5 mg',
+                price: 89.00
+            }, {
+                id: 'tb500',
+                name: 'TB-500 (Thymosin β4)',
+                category: 'research',
+                icon: '🔬',
+                badge: 'popular',
+                desc: 'Actin-sequestering peptide. Investigated for cell migration and wound healing mechanisms.',
+                purity: '≥98%',
+                mass: 'C₂₁₂H₃₅₀N₅₆O₇₈S',
+                size: '5 mg',
+                price: 95.00
+            }, {
+                id: 'semaglutide',
+                name: 'Semaglutide',
+                category: 'metabolic',
+                icon: '💉',
+                badge: 'premium',
+                desc: 'GLP-1 receptor agonist. Extensively researched for metabolic pathway studies.',
+                purity: '≥99%',
+                mass: 'C₁₈₇H₂₉₁N₄₅O₅₉',
+                size: '3 mg',
+                price: 129.00
+            }, {
+                id: 'tirzepatide',
+                name: 'Tirzepatide',
+                category: 'metabolic',
+                icon: '🧪',
+                badge: 'new',
+                desc: 'Dual GIP/GLP-1 agonist. Cutting-edge research compound for metabolic investigation.',
+                purity: '≥98%',
+                mass: 'C₂₂₅H₃₄₈N₄₈O₆₈',
+                size: '5 mg',
+                price: 159.00
+            }, {
+                id: 'aod9604',
+                name: 'AOD-9604',
+                category: 'metabolic',
+                icon: '⚡',
+                badge: null,
+                desc: 'Modified hGH fragment. Studied for lipolytic and metabolic research applications.',
+                purity: '≥98%',
+                mass: 'C₇₈H₁₂₃N₂₃O₂₃S₂',
+                size: '5 mg',
+                price: 75.00
+            }, {
+                id: 'ipamorelin',
+                name: 'Ipamorelin',
+                category: 'research',
+                icon: '🧫',
+                badge: null,
+                desc: 'Selective ghrelin receptor agonist. Minimal off-target effects in research models.',
+                purity: '≥99%',
+                mass: 'C₃₈H₄₉N₉O₅',
+                size: '5 mg',
+                price: 68.00
+            }, {
+                id: 'cjc1295',
+                name: 'CJC-1295 (no DAC)',
+                category: 'research',
+                icon: '🔬',
+                badge: 'popular',
+                desc: 'Modified GHRH analog. Investigated for growth hormone secretion studies.',
+                purity: '≥98%',
+                mass: 'C₁₅₂H₂₅₂N₄₄O₄₂',
+                size: '2 mg',
+                price: 82.00
+            }, {
+                id: 'melanotan2',
+                name: 'Melanotan II',
+                category: 'cosmetic',
+                icon: '☀️',
+                badge: null,
+                desc: 'α-MSH analog. Studied for melanogenesis and UV-protective research.',
+                purity: '≥98%',
+                mass: 'C₅₀H₆₉N₁₅O₉',
+                size: '10 mg',
+                price: 55.00
+            }, {
+                id: 'ghkcu',
+                name: 'GHK-Cu (Copper Peptide)',
+                category: 'cosmetic',
+                icon: '✨',
+                badge: 'premium',
+                desc: 'Copper-binding tripeptide. Extensively researched for collagen synthesis and skin remodeling.',
+                purity: '≥99%',
+                mass: 'C₁₄H₂₄CuN₆O₄',
+                size: '50 mg',
+                price: 72.00
+            }, {
+                id: 'pt141',
+                name: 'PT-141 (Bremelanotide)',
+                category: 'research',
+                icon: '🧠',
+                badge: 'new',
+                desc: 'Melanocortin receptor agonist. CNS research applications; novel mechanism of action.',
+                purity: '≥98%',
+                mass: 'C₅₀H₆₈N₁₄O₁₀',
+                size: '10 mg',
+                price: 110.00
+            }, {
+                id: 'sermorelin',
+                name: 'Sermorelin (GHRH 1-29)',
+                category: 'research',
+                icon: '📊',
+                badge: null,
+                desc: 'Growth hormone-releasing hormone analog. Classical research tool for endocrinology.',
+                purity: '≥98%',
+                mass: 'C₁₄₉H₂₄₆N₄₄O₄₂S',
+                size: '2 mg',
+                price: 60.00
+            }, {
+                id: 'epithalon',
+                name: 'Epithalon (Epitalon)',
+                category: 'cosmetic',
+                icon: '⏳',
+                badge: null,
+                desc: 'Tetrapeptide studied for telomerase activation and cellular aging research.',
+                purity: '≥99%',
+                mass: 'C₁₄H₂₂N₄O₉',
+                size: '10 mg',
+                price: 78.00
+            }];
+
+            let cart = [];
+            let activeFilter = 'all';
+            let searchQuery = '';
+
+            const productGrid = document.getElementById('productGrid');
+            const cartToggle = document.getElementById('cartToggle');
+            const cartOverlay = document.getElementById('cartOverlay');
+            const cartSidebar = document.getElementById('cartSidebar');
+            const closeCart = document.getElementById('closeCart');
+            const cartItemsEl = document.getElementById('cartItems');
+            const cartCountEl = document.getElementById('cartCount');
+            const cartTotalEl = document.getElementById('cartTotal');
+            const clearCartBtn = document.getElementById('clearCartBtn');
+            const checkoutBtn = document.getElementById('checkoutBtn');
+            const toast = document.getElementById('toast');
+            const searchInput = document.getElementById('searchInput');
+            const filterBtns = document.querySelectorAll('.filter-btn');
+
+            function loadCart() {
+                try {
+                    const saved = localStorage.getItem('peptidepro_cart');
+                    if (saved) cart = JSON.parse(saved);
+                } catch (e) {
+                    cart = [];
+                }
+            }
+
+            function saveCart() {
+                localStorage.setItem('peptidepro_cart', JSON.stringify(cart));
+            }
+
+            let toastTimer;
+            function showToast(message) {
+                clearTimeout(toastTimer);
+                toast.textContent = message;
+                toast.classList.add('show');
+                toastTimer = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 1800);
+            }
+
+            function bumpCount() {
+                cartCountEl.classList.remove('bump');
+                void cartCountEl.offsetWidth;
+                cartCountEl.classList.add('bump');
+            }
+
+            function updateCartUI() {
+                const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+                cartCountEl.textContent = totalItems;
+                const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+                cartTotalEl.textContent = '$' + totalPrice.toFixed(2);
+
+                if (cart.length === 0) {
+                    cartItemsEl.innerHTML = '<div class="cart-empty">Your cart is empty.<br>Add research peptides to get started.</div>';
+                } else {
+                    cartItemsEl.innerHTML = cart.map(item => `
+                    <div class="cart-item">
+                      <div style="font-size:2rem;">${item.icon}</div>
+                      <div class="cart-item-info">
+                        <div class="cart-item-name">${item.name}</div>
+                        <div class="cart-item-price">$${item.price.toFixed(2)} × ${item.qty}</div>
+                      </div>
+                      <div class="cart-item-qty">
+                        <button class="qty-btn" data-action="decrement" data-id="${item.id}">−</button>
+                        <span>${item.qty}</span>
+                        <button class="qty-btn" data-action="increment" data-id="${item.id}">+</button>
+                      </div>
+                      <button class="cart-item-remove" data-action="remove" data-id="${item.id}" title="Remove">🗑️</button>
+                    </div>
+                  `).join('');
+                }
+                saveCart();
+            }
+
+            function renderProducts() {
+                let filtered = products;
+
+                if (activeFilter !== 'all') {
+                    filtered = filtered.filter(p => p.category === activeFilter);
+                }
+                if (searchQuery.trim()) {
+                    const q = searchQuery.toLowerCase().trim();
+                    filtered = filtered.filter(p =>
+                        p.name.toLowerCase().includes(q) ||
+                        p.desc.toLowerCase().includes(q) ||
+                        p.category.toLowerCase().includes(q) ||
+                        p.id.toLowerCase().includes(q)
+                    );
+                }
+
+                if (filtered.length === 0) {
+                    productGrid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:50px 20px;color:var(--text-secondary);"><p style="font-size:1.2rem;">No peptides found matching your criteria.</p></div>`;
+                    return;
+                }
+
+                productGrid.innerHTML = filtered.map(p => {
+                    const inCart = cart.find(c => c.id === p.id);
+                    const btnClass = inCart ? 'add-to-cart-btn in-cart' : 'add-to-cart-btn';
+                    const btnText = inCart ? `✓ In Cart (${inCart.qty})` : 'Add to Cart';
+                    const badgeHTML = p.badge ? `<span class="product-badge badge-${p.badge}">${p.badge}</span>` : '';
+                    return `
+                    <div class="product-card" data-id="${p.id}">
+                      ${badgeHTML}
+                      <div class="product-icon">${p.icon}</div>
+                      <div class="product-category">${p.category}</div>
+                      <div class="product-name">${p.name}</div>
+                      <div class="product-desc">${p.desc}</div>
+                      <div class="product-meta">
+                        <span>🧪 ${p.purity}</span>
+                        <span>📦 ${p.size}</span>
+                        <span>⚖️ ${p.mass}</span>
+                      </div>
+                      <div class="product-price-row">
+                        <span class="product-price">$${p.price.toFixed(2)}</span>
+                        <button class="${btnClass}" data-action="add" data-id="${p.id}">${btnText}</button>
+                      </div>
+                    </div>`;
+                });
+            }
+
+            function updateAllUI() {
+                renderProducts();
+                updateCartUI();
+            }
+
+            function addToCart(productId) {
+                const product = products.find(p => p.id === productId);
+                if (!product) return;
+                const existing = cart.find(c => c.id === productId);
+                if (existing) {
+                    existing.qty += 1;
+                } else {
+                    cart.push({
+                        id: product.id,
+                        name: product.name,
+                        price: product.price,
+                        icon: product.icon,
+                        qty: 1,
+                    });
+                }
+                bumpCount();
+                showToast(`✅ ${product.name} added to cart`);
+                updateAllUI();
+            }
+
+            function removeFromCart(productId) {
+                cart = cart.filter(c => c.id !== productId);
+                showToast('🗑️ Item removed from cart');
+                updateAllUI();
+            }
+
+            function incrementQty(productId) {
+                const item = cart.find(c => c.id === productId);
+                if (item) {
+                    item.qty += 1;
+                    updateAllUI();
+                }
+            }
+
+            function decrementQty(productId) {
+                const item = cart.find(c => c.id === productId);
+                if (item && item.qty > 1) {
+                    item.qty -= 1;
+                    updateAllUI();
+                } else if (item && item.qty <= 1) {
+                    removeFromCart(productId);
+                }
+            }
+
+            function clearCart() {
+                if (cart.length === 0) return;
+                cart = [];
+                showToast('🔄 Cart cleared');
+                updateAllUI();
+                closeCartSidebar();
+            }
+
+            function openCartSidebar() {
+                cartSidebar.classList.add('open');
+                cartOverlay.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeCartSidebar() {
+                cartSidebar.classList.remove('open');
+                cartOverlay.classList.remove('open');
+                document.body.style.overflow = '';
+            }
+
+            document.addEventListener('click', function(e) {
+                const target = e.target.closest('[data-action]');
+                if (!target) return;
+                const action = target.getAttribute('data-action');
+                const id = target.getAttribute('data-id');
+
+                switch (action) {
+                    case 'add':
+                        addToCart(id);
+                        break;
+                    case 'remove':
+                        removeFromCart(id);
+                        break;
+                    case 'increment':
+                        incrementQty(id);
+                        break;
+                    case 'decrement':
+                        decrementQty(id);
+                        break;
+                }
+            });
+
+            cartToggle.addEventListener('click', openCartSidebar);
+            closeCart.addEventListener('click', closeCartSidebar);
+            cartOverlay.addEventListener('click', closeCartSidebar);
+            clearCartBtn.addEventListener('click', clearCart);
+            checkoutBtn.addEventListener('click', function() {
+                if (cart.length === 0) {
+                    showToast('⚠️ Your cart is empty');
+                    return;
+                }
+                window.location.href = 'checkout.html';
+            });
+
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    activeFilter = this.getAttribute('data-filter');
+                    updateAllUI();
+                });
+            });
+
+            searchInput.addEventListener('input', function() {
+                searchQuery = this.value;
+                updateAllUI();
+            });
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') closeCartSidebar();
+                if (e.ctrlKey && e.key === 'k') {
+                    e.preventDefault();
+                    searchInput.focus();
+                }
+            });
+
+            loadCart();
+            updateAllUI();
+        })();
+    </script>
+</body>
+</html>

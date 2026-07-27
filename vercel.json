@@ -8,6 +8,10 @@
   },
   "env": [
     {
+      "key": "STRIPE_PUBLIC_KEY",
+      "value": "YOUR_STRIPE_PUBLIC_KEY_HERE"
+    },
+    {
       "key": "STRIPE_SECRET_KEY",
       "value": "YOUR_STRIPE_SECRET_KEY_HERE"
     }

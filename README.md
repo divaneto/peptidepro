@@ -62,13 +62,7 @@ STRIPE_PUBLIC_KEY=pk_test_YOUR_KEY
 STRIPE_SECRET_KEY=sk_test_YOUR_KEY
 ```
 
-### 4. **Update Frontend**
-Edit `checkout.html` and replace the placeholder:
-```javascript
-const STRIPE_PUBLIC_KEY = 'pk_test_YOUR_ACTUAL_KEY';
-```
-
-### 5. **Run Locally**
+### 4. **Run Locally**
 ```bash
 npm run dev
 # Opens http://localhost:3000

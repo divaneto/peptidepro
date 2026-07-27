@@ -522,34 +522,48 @@
     </div>
 
     <script>
-        // Get Stripe public key from environment or use test key
-        const STRIPE_PUBLIC_KEY = 'pk_test_51JnKzKKktQtxjQ4X0LQ5Cv6X5Yz5Y5Z6A7B8C9D0E1F2G3H4I5J6K7L8M9N0O1P';
-        
         let stripe = null;
         let elements = null;
         let cardElement = null;
 
-        try {
-            stripe = Stripe(STRIPE_PUBLIC_KEY);
-            elements = stripe.elements();
-            cardElement = elements.create('card', {
-                style: {
-                    base: {
-                        color: '#e0e4eb',
-                        fontFamily: 'Segoe UI, system-ui, -apple-system, sans-serif',
-                        fontSize: '16px',
-                        '::placeholder': {
-                            color: '#555',
+        async function initStripe() {
+            try {
+                const response = await fetch('/api/config');
+                if (!response.ok) {
+                    throw new Error('Failed to load Stripe configuration');
+                }
+                const { stripePublicKey } = await response.json();
+
+                stripe = Stripe(stripePublicKey);
+                elements = stripe.elements();
+                cardElement = elements.create('card', {
+                    style: {
+                        base: {
+                            color: '#e0e4eb',
+                            fontFamily: 'Segoe UI, system-ui, -apple-system, sans-serif',
+                            fontSize: '16px',
+                            '::placeholder': {
+                                color: '#555',
+                            },
+                        },
+                        invalid: {
+                            color: '#ff6b6b',
                         },
                     },
-                    invalid: {
-                        color: '#ff6b6b',
-                    },
-                },
-            });
-            cardElement.mount('#card-element');
-        } catch (error) {
-            console.error('Stripe initialization error:', error);
+                });
+                cardElement.mount('#card-element');
+
+                cardElement.addEventListener('change', (event) => {
+                    if (event.error) {
+                        showError(event.error.message);
+                    } else {
+                        clearMessages();
+                    }
+                });
+            } catch (error) {
+                console.error('Stripe initialization error:', error);
+                showError('Payment system unavailable. Please try again later.');
+            }
         }
 
         // Form elements
@@ -712,21 +726,12 @@
             successMsg.classList.remove('show');
         }
 
-        // Card element error handling
-        if (cardElement) {
-            cardElement.addEventListener('change', (event) => {
-                if (event.error) {
-                    showError(event.error.message);
-                } else {
-                    clearMessages();
-                }
-            });
-        }
 
         // Initialize
         loadCart();
         renderCartItems();
         calculateTotals();
+        initStripe();
     </script>
 </body>
 </html>

@@ -530,7 +530,11 @@
             try {
                 const response = await fetch('/api/config');
                 if (!response.ok) {
-                    throw new Error('Failed to load Stripe configuration');
+                    const status = response.status;
+                    const msg = status >= 500
+                        ? 'Payment system configuration error. Please contact support.'
+                        : 'Failed to load payment configuration. Please refresh and try again.';
+                    throw new Error(msg);
                 }
                 const { stripePublicKey } = await response.json();
 
@@ -562,7 +566,7 @@
                 });
             } catch (error) {
                 console.error('Stripe initialization error:', error);
-                showError('Payment system unavailable. Please try again later.');
+                showError(error.message || 'Payment system unavailable. Please try again later.');
             }
         }
 
@@ -731,7 +735,7 @@
         loadCart();
         renderCartItems();
         calculateTotals();
-        initStripe();
+        (async () => { await initStripe(); })();
     </script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IE">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Order Confirmed — PeptidePro</title>
+    <title>Order Confirmed — HPL Peptides</title>
+    <meta name="robots" content="noindex">
     <style>
         :root {
             --bg: #0a0e14;
@@ -210,7 +211,7 @@
     <div class="container">
         <div class="success-icon">✓</div>
         <h1>Order Confirmed!</h1>
-        <p class="subtitle">Your research peptides order has been successfully placed.</p>
+        <p class="subtitle">Thank you — your HPL Peptides order has been placed.</p>
 
         <div class="order-details">
             <div class="detail-row">
@@ -227,35 +228,35 @@
             </div>
             <div class="detail-row">
                 <span class="detail-label">Estimated Delivery</span>
-                <span class="detail-value">3-5 Business Days</span>
+                <span class="detail-value">Ireland 1–2 · EU 3–5 working days</span>
             </div>
         </div>
 
         <div class="actions">
             <a href="index.html" class="btn btn-primary">Continue Shopping</a>
-            <button class="btn btn-secondary" onclick="downloadReceipt()">Download Receipt</button>
         </div>
 
         <div class="info-box">
-            <strong>📧 Next Steps:</strong> Check your email for a detailed receipt and tracking information. Your peptides will be packaged with all required compliance documentation and shipped via priority courier.
+            <strong>📧 Next Steps:</strong> Check your email for a detailed receipt and tracking information. Your order ships with batch certificates of analysis. Questions? Email <a id="supportEmail" style="color: inherit;"></a>.
         </div>
     </div>
 
+    <script src="catalog.js"></script>
     <script>
         // Get order ID from URL
         const params = new URLSearchParams(window.location.search);
-        const orderId = params.get('id') || 'PI_' + Math.random().toString(36).substr(2, 9).toUpperCase();
+        const orderId = params.get('id') || '—';
         
         document.getElementById('orderId').textContent = orderId;
 
         // Get email from localStorage or form
-        const email = localStorage.getItem('peptidepro_email') || 'support@peptidepro.com';
-        document.getElementById('orderEmail').textContent = email;
+        let email = null;
+        try { email = sessionStorage.getItem('hpl_email'); } catch (e) {}
+        document.getElementById('orderEmail').textContent = email ? 'Receipt sent to ' + email : 'Sent to your inbox';
+        const support = document.getElementById('supportEmail');
+        support.textContent = HPL.SHOP.email;
+        support.href = 'mailto:' + HPL.SHOP.email;
 
-        function downloadReceipt() {
-            alert('📄 Receipt download will be available in the full implementation.\n\nOrder ID: ' + orderId);
-            // In production, this would generate a PDF receipt
-        }
     </script>
 </body>
 </html>

@@ -1,297 +1,66 @@
-# 🧬 PeptidePro – Premium Research Peptides E-Commerce
+# HPL Peptides — hplpeptides.ie
 
-A modern, high-performance e-commerce platform for research-grade peptides with **Stripe payment integration**, built with vanilla JavaScript, HTML5, and CSS3. Fully serverless with Vercel deployment.
+Storefront for **HPL Peptides**, an Irish research-peptide shop. Static HTML/CSS/JS with a Stripe card checkout and two Vercel serverless functions.
 
-![Status](https://img.shields.io/badge/status-active-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-blue)
-![Stripe](https://img.shields.io/badge/Stripe-Integrated-5433FF)
+- Prices in **euro, VAT-inclusive** (Irish standard rate 23%)
+- Ships to **Ireland and EU member states**; Ireland/EU flat shipping with free-shipping thresholds
+- **Server-side pricing**: the payment API re-prices every order from the catalogue, so a tampered cart can't change what is charged
+- Pages: shop, quality & testing, shipping & returns, FAQ, contact, checkout, order confirmation
 
----
-
-## ✨ Features
-
-### 🛍️ Shopping Experience
-- **12+ Premium Peptides** — BPC-157, TB-500, Semaglutide, Tirzepatide, AOD-9604, and more
-- **Real-time Cart** — Add/remove items with live totals and localStorage persistence
-- **Smart Search & Filter** — Category filtering (Research, Metabolic, Cosmetic, Blends) + keyword search
-- **Product Details** — Purity %, molecular weight, size, and pricing info
-- **Responsive Design** — Mobile-first, works on all devices
-
-### 💳 Payments
-- **Stripe Payment Element** — Card, Apple Pay, Google Pay support
-- **PCI Compliance** — All card data handled securely by Stripe
-- **Order Metadata** — Automatic tracking of cart contents and order details
-- **Client-side validation** — Real-time error messaging
-
-### 🔐 Security
-- **No credential storage** — Payment data never touches your servers
-- **HTTPS only** — Secure data transmission
-- **Research-use compliance** — Terms acceptance + regulatory disclaimers
-- **Billing address collection** — Full customer verification
-
-### 📦 Deployment
-- **Vercel Serverless** — Auto-scaling API endpoints
-- **Zero configuration** — Deployments with `git push`
-- **Environment variables** — Secure secret management
-- **Global CDN** — Fast content delivery
-
----
-
-## 🚀 Quick Start
-
-### 1. **Clone & Setup**
-```bash
-git clone https://github.com/divaneto/peptidepro.git
-cd peptidepro
-npm install
-```
-
-### 2. **Get Stripe Keys**
-- Go to [Stripe Dashboard](https://dashboard.stripe.com)
-- Navigate to **Developers → API Keys**
-- Copy your **Publishable Key** (`pk_test_...`)
-- Copy your **Secret Key** (`sk_test_...`)
-
-### 3. **Configure Environment**
-```bash
-cp .env.example .env.local
-```
-Edit `.env.local` and add your Stripe keys:
-```
-STRIPE_PUBLIC_KEY=pk_test_YOUR_KEY
-STRIPE_SECRET_KEY=sk_test_YOUR_KEY
-```
-
-### 4. **Update Frontend**
-Edit `checkout.html` and replace the placeholder:
-```javascript
-const STRIPE_PUBLIC_KEY = 'pk_test_YOUR_ACTUAL_KEY';
-```
-
-### 5. **Run Locally**
-```bash
-npm run dev
-# Opens http://localhost:3000
-```
-
----
-
-## 📂 Project Structure
+## Project structure
 
 ```
-peptidepro/
-├── index.html              # Main store page
-├── checkout.html           # Checkout with Stripe
-├── success.html            # Order confirmation
-├── api/
-│   └── create-payment-intent.js  # Serverless payment endpoint
-├── vercel.json            # Vercel configuration
-├── package.json           # Dependencies
-├── .env.example           # Environment template
-└── .gitignore            # Git ignore rules
+catalog.js                    # ← products, prices, shipping, contact email (single source of truth)
+index.html                    # Shop + info sections
+checkout.html                 # Checkout (Stripe Card Element)
+success.html                  # Order confirmation
+api/create-payment-intent.js  # POST: prices cart server-side, creates a EUR PaymentIntent
+api/config.js                 # GET: returns the Stripe publishable key from env
+vercel.json                   # Headers, redirects, function config
 ```
 
----
+## Editing products, prices and shipping
 
-## 🔄 Payment Flow
+Everything lives in `catalog.js`:
 
-```
-Customer → Add to Cart → Checkout
-    ↓
-Customer fills billing & card details
-    ↓
-Frontend calls `/api/create-payment-intent`
-    ↓
-Backend creates Stripe PaymentIntent (server-side)
-    ↓
-Frontend confirms payment with `confirmCardPayment()`
-    ↓
-Stripe processes charge
-    ↓
-Success page displays Order ID
-    ↓
-Email confirmation sent (optional)
-```
+- `PRODUCTS` — each product's `price` is in **cents, incl. VAT** (`8900` = €89.00)
+- `SHOP.shipping` — `IE` and `EU` flat rates and `freeOver` thresholds (cents)
+- `SHOP.countries` — countries offered at checkout
+- `SHOP.email` — contact address shown on the site (**set the real one before launch**)
 
----
+Both the browser and the API read this file, so a change here updates the shop and the amount charged.
 
-## 🛠️ API Endpoints
+## Setup
 
-### `POST /api/create-payment-intent`
-Creates a Stripe PaymentIntent for secure payment processing.
+1. `npm install`
+2. Get keys from the [Stripe dashboard](https://dashboard.stripe.com/apikeys) and set them as environment variables (locally in `.env.local`, on Vercel under **Settings → Environment Variables**):
+   ```
+   STRIPE_PUBLIC_KEY=pk_live_...   # or pk_test_...
+   STRIPE_SECRET_KEY=sk_live_...   # or sk_test_...
+   ```
+3. Run locally with the API: `npm run dev` (uses `vercel dev`). `npm run dev:static` serves the pages only (checkout payments won't work without the API).
 
-**Request:**
-```json
-{
-  "amount": 12500,
-  "email": "research@lab.edu",
-  "cart": [
-    {
-      "id": "bpc157",
-      "name": "BPC-157",
-      "price": 89.00,
-      "qty": 1,
-      "icon": "🧬"
-    }
-  ]
-}
-```
+Test card: `4242 4242 4242 4242`, any future expiry, any CVC. `4000 0025 0000 3155` triggers 3-D Secure.
 
-**Response:**
-```json
-{
-  "clientSecret": "pi_123456789_secret_xyz",
-  "paymentIntentId": "pi_123456789"
-}
-```
+## Deploying to hplpeptides.ie
 
----
+1. Import the GitHub repo into Vercel and add the two Stripe env vars.
+2. In Vercel → **Settings → Domains**, add `hplpeptides.ie` and `www.hplpeptides.ie`.
+3. At your `.ie` registrar, point DNS at Vercel as instructed there (an `A` record for the apex and a `CNAME` for `www`).
+4. In Stripe, switch to live keys once the account is activated.
 
-## 📋 Products Catalog
+## Before going live — checklist
 
-| Peptide | Category | Purity | Price | Status |
-|---------|----------|--------|-------|--------|
-| BPC-157 | Research | ≥99% | $89.00 | ⭐ Popular |
-| TB-500 | Research | ≥98% | $95.00 | ⭐ Popular |
-| Semaglutide | Metabolic | ≥99% | $129.00 | 👑 Premium |
-| Tirzepatide | Metabolic | ≥98% | $159.00 | 🆕 New |
-| AOD-9604 | Metabolic | ≥98% | $75.00 | — |
-| Ipamorelin | Research | ≥99% | $68.00 | — |
-| CJC-1295 | Research | ≥98% | $82.00 | ⭐ Popular |
-| Melanotan II | Cosmetic | ≥98% | $55.00 | — |
-| GHK-Cu | Cosmetic | ≥99% | $72.00 | 👑 Premium |
-| PT-141 | Research | ≥98% | $110.00 | 🆕 New |
-| Sermorelin | Research | ≥98% | $60.00 | — |
-| Epithalon | Cosmetic | ≥99% | $78.00 | — |
+- [ ] Real contact email in `catalog.js`, and a registered business name/address in the footer (required for EU distance selling)
+- [ ] Terms of sale, privacy policy (GDPR) and cookie notice pages
+- [ ] Stripe webhook (`payment_intent.succeeded`) to record orders and send confirmations — currently orders are only visible in the Stripe dashboard
+- [ ] Confirm with Stripe that your product range is permitted on your account (see below)
+- [ ] Confirm the regulatory status of each product in Ireland with the HPRA / a solicitor
 
----
+## Regulatory note
 
-## 🌐 Deployment to Vercel
+Several listed compounds (e.g. semaglutide, tirzepatide, bremelanotide) are authorised medicines in the EU and prescription-only in Ireland, and the HPRA has issued warnings about unauthorised products such as Melanotan II. "Research use only" labelling does not by itself make supply lawful, and payment processors (including Stripe) restrict sales of unapproved drugs and pseudo-pharmaceuticals. Get this checked before taking live payments.
 
-### 1. **Push to GitHub**
-```bash
-git add .
-git commit -m "Add Stripe integration"
-git push origin main
-```
+## Disclaimer
 
-### 2. **Deploy on Vercel**
-- Go to [vercel.com](https://vercel.com)
-- Click **"New Project"**
-- Select your GitHub repo
-- Vercel auto-detects the config
-
-### 3. **Add Environment Variables**
-- In Vercel Dashboard → Settings → Environment Variables
-- Add `STRIPE_SECRET_KEY` with your secret key
-- Add `STRIPE_PUBLIC_KEY` with your public key
-
-### 4. **Live!**
-Your site is now live at `https://peptidepro.vercel.app` (or custom domain)
-
----
-
-## 💰 Stripe Test Cards
-
-Test the checkout with these cards:
-
-| Card | CVC | Expiry | Outcome |
-|------|-----|--------|---------|
-| `4242 4242 4242 4242` | Any | Future | ✅ Success |
-| `4000 0000 0000 9995` | Any | Future | ❌ Fails |
-| `4000 0025 0000 3155` | Any | Future | ⚠️ Requires 3D Secure |
-
-**Expiry date:** Any future date (e.g., 12/25)  
-**CVC:** Any 3-digit number
-
----
-
-## 🔒 Security Best Practices
-
-✅ **Implemented:**
-- Never store full card numbers (Stripe handles it)
-- HTTPS-only communication
-- Server-side PaymentIntent creation
-- Environment variables for secrets
-- Research-use compliance terms
-
-⚠️ **To Add (Production):**
-- CORS configuration for allowed domains
-- Rate limiting on API endpoints
-- Webhook verification for payment events
-- Database logging for audit trails
-- Email receipt generation
-
----
-
-## 📧 Email Receipts (Optional)
-
-To enable automated receipt emails:
-
-1. Sign up for [SendGrid](https://sendgrid.com)
-2. Get your API key
-3. Add to `.env.local`: `SENDGRID_API_KEY=...`
-4. Uncomment email logic in `api/create-payment-intent.js`
-
----
-
-## 🐛 Troubleshooting
-
-### "Stripe is not defined"
-- Check that `<script src="https://js.stripe.com/v3/"></script>` is in `checkout.html`
-- Verify STRIPE_PUBLIC_KEY is set correctly
-
-### "Payment intent creation failed"
-- Ensure STRIPE_SECRET_KEY is set in environment
-- Check that amount is > $1.00 (100 cents)
-- Verify request headers include `Content-Type: application/json`
-
-### Cart not persisting
-- Check browser's localStorage is enabled
-- Open DevTools → Application → Local Storage → Check `peptidepro_cart`
-
----
-
-## 📱 Browser Support
-
-- ✅ Chrome/Edge 90+
-- ✅ Firefox 88+
-- ✅ Safari 14+
-- ✅ Mobile browsers (iOS Safari, Chrome Android)
-
----
-
-## 📄 License
-
-MIT License — Feel free to use this for your research peptide business!
-
----
-
-## 🤝 Contributing
-
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit changes (`git commit -m 'Add AmazingFeature'`)
-4. Push to branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
----
-
-## ⚖️ Legal Disclaimer
-
-**For Research Use Only.** These peptides are intended solely for scientific research by qualified professionals. Users are responsible for ensuring compliance with all applicable laws and regulations in their jurisdiction. PeptidePro does not endorse any use outside of legitimate research contexts.
-
----
-
-## 📞 Support
-
-- 📧 Email: support@peptidepro.com
-- 🐛 Issues: [GitHub Issues](https://github.com/divaneto/peptidepro/issues)
-- 💬 Discussions: [GitHub Discussions](https://github.com/divaneto/peptidepro/discussions)
-
----
-
-**Built with ❤️ for the research community**
-
-*Last updated: June 2026 | Stripe API v2024-06 | Node 18.x*
+All products are sold for *in vitro* laboratory research use only. Not for human or veterinary use.

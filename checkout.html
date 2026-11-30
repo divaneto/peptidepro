@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IE">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Checkout — PeptidePro</title>
+    <title>Checkout — HPL Peptides</title>
+    <meta name="robots" content="noindex">
     <script src="https://js.stripe.com/v3/"></script>
     <style>
         :root {
@@ -390,8 +391,8 @@
         <!-- Header -->
         <div class="header">
             <a href="index.html" class="logo">
-                <div class="logo-icon">⚛️</div>
-                PeptidePro
+                <div class="logo-icon" style="font-size:0.8rem;font-weight:800;">HPL</div>
+                HPL Peptides
             </a>
             <a href="index.html" class="back-link">← Back to Shop</a>
         </div>
@@ -412,7 +413,7 @@
                     <div class="form-row full">
                         <div class="form-group">
                             <label>Email Address</label>
-                            <input type="email" id="email" placeholder="research@lab.edu" required>
+                            <input type="email" id="email" placeholder="you@example.ie" autocomplete="email" required>
                         </div>
                     </div>
                 </div>
@@ -423,42 +424,33 @@
                     <div class="form-row full">
                         <div class="form-group">
                             <label>Full Name</label>
-                            <input type="text" id="fullName" placeholder="Dr. Jane Smith" required>
+                            <input type="text" id="fullName" placeholder="Dr. Aoife Murphy" autocomplete="name" required>
                         </div>
                     </div>
                     <div class="form-row full">
                         <div class="form-group">
                             <label>Address</label>
-                            <input type="text" id="address" placeholder="123 Research Lane" required>
+                            <input type="text" id="address" placeholder="Unit 4, Example Business Park" autocomplete="address-line1" required>
                         </div>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
                             <label>City</label>
-                            <input type="text" id="city" placeholder="Cambridge" required>
+                            <input type="text" id="city" placeholder="Galway" autocomplete="address-level2" required>
                         </div>
                         <div class="form-group">
-                            <label>State/Province</label>
-                            <input type="text" id="state" placeholder="MA" required>
+                            <label>County / Region</label>
+                            <input type="text" id="state" placeholder="Co. Galway" autocomplete="address-level1" required>
                         </div>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
-                            <label>ZIP/Postal Code</label>
-                            <input type="text" id="postalCode" placeholder="02138" required>
+                            <label>Eircode / Postcode</label>
+                            <input type="text" id="postalCode" placeholder="H91 XXXX" autocomplete="postal-code" required>
                         </div>
                         <div class="form-group">
                             <label>Country</label>
-                            <select id="country" required>
-                                <option value="">Select country</option>
-                                <option value="US">United States</option>
-                                <option value="CA">Canada</option>
-                                <option value="GB">United Kingdom</option>
-                                <option value="AU">Australia</option>
-                                <option value="DE">Germany</option>
-                                <option value="FR">France</option>
-                                <option value="JP">Japan</option>
-                            </select>
+                            <select id="country" required autocomplete="country"></select>
                         </div>
                     </div>
                 </div>
@@ -475,8 +467,8 @@
                 <div class="form-section">
                     <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 0;">
                         <input type="checkbox" id="terms" required style="width: auto;">
-                        <span style="color: var(--text-secondary); font-size: 0.8rem;">
-                            I confirm these peptides are for research use only and comply with all regulations
+                        <span style="color: var(--text-secondary); font-size: 0.85rem; text-transform: none; letter-spacing: 0; font-weight: 400; line-height: 1.5;">
+                            I confirm I am 18 or over, that these products are for laboratory research use only and not for human or veterinary use, and that my purchase complies with the laws that apply to me.
                         </span>
                     </label>
                 </div>
@@ -497,19 +489,19 @@
                 <div class="summary-totals">
                     <div class="total-row subtotal">
                         <span>Subtotal</span>
-                        <span id="subtotal" style="color: #fff;">$0.00</span>
+                        <span id="subtotal" style="color: #fff;">€0.00</span>
                     </div>
                     <div class="total-row">
                         <span>Shipping</span>
-                        <span id="shipping" style="color: #fff;">$10.00</span>
+                        <span id="shipping" style="color: #fff;">Select country</span>
                     </div>
                     <div class="total-row">
-                        <span>Tax (est.)</span>
-                        <span id="tax" style="color: #fff;">$0.00</span>
+                        <span>incl. VAT (23%)</span>
+                        <span id="tax" style="color: #fff;">€0.00</span>
                     </div>
                     <div class="total-row total">
                         <span>Total</span>
-                        <span id="total">$0.00</span>
+                        <span id="total">€0.00</span>
                     </div>
                 </div>
             </div>
@@ -521,16 +513,22 @@
         </div>
     </div>
 
+    <script src="catalog.js"></script>
     <script>
-        // Get Stripe public key from environment or use test key
-        const STRIPE_PUBLIC_KEY = 'pk_test_51JnKzKKktQtxjQ4X0LQ5Cv6X5Yz5Y5Z6A7B8C9D0E1F2G3H4I5J6K7L8M9N0O1P';
-        
+        const { SHOP, priceCart, formatMoney } = window.HPL;
+        const CART_KEY = 'hpl_cart';
+
         let stripe = null;
         let elements = null;
         let cardElement = null;
 
-        try {
-            stripe = Stripe(STRIPE_PUBLIC_KEY);
+        // The publishable key comes from the STRIPE_PUBLIC_KEY env var via /api/config.
+        async function initStripe() {
+          try {
+            const res = await fetch('/api/config');
+            const cfg = await res.json();
+            if (!res.ok || !cfg.stripePublicKey) throw new Error(cfg.error || 'Payments are not configured');
+            stripe = Stripe(cfg.stripePublicKey);
             elements = stripe.elements();
             cardElement = elements.create('card', {
                 style: {
@@ -548,8 +546,13 @@
                 },
             });
             cardElement.mount('#card-element');
-        } catch (error) {
+            cardElement.addEventListener('change', (event) => {
+                if (event.error) showError(event.error.message); else clearMessages();
+            });
+          } catch (error) {
             console.error('Stripe initialization error:', error);
+            showError('Card payments are temporarily unavailable. Please try again later or email ' + SHOP.email + '.');
+          }
         }
 
         // Form elements
@@ -569,42 +572,38 @@
         let cart = [];
         function loadCart() {
             try {
-                const saved = localStorage.getItem('peptidepro_cart');
+                const saved = localStorage.getItem(CART_KEY);
                 if (saved) cart = JSON.parse(saved);
             } catch (e) {
                 cart = [];
             }
         }
 
-        // Calculate totals
+        // Calculate totals from catalogue prices (the server recalculates the same way)
         function calculateTotals() {
-            const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-            const shipping = 10.00;
-            const tax = subtotal * 0.08; // 8% tax estimate
-            const total = subtotal + shipping + tax;
-
-            document.getElementById('subtotal').textContent = '$' + subtotal.toFixed(2);
-            document.getElementById('tax').textContent = '$' + tax.toFixed(2);
-            document.getElementById('total').textContent = '$' + total.toFixed(2);
-
-            return { subtotal, shipping, tax, total };
+            const order = priceCart(cart, countryInput.value);
+            document.getElementById('subtotal').textContent = formatMoney(order.subtotal);
+            document.getElementById('shipping').textContent =
+                order.shipping === null ? 'Select country' : (order.shipping === 0 ? 'Free' : formatMoney(order.shipping));
+            document.getElementById('tax').textContent = formatMoney(order.vatIncluded);
+            document.getElementById('total').textContent = formatMoney(order.total);
+            return order;
         }
 
         // Render cart items
         function renderCartItems() {
-            if (cart.length === 0) {
-                document.getElementById('summaryItems').innerHTML = '<p style="color: var(--text-secondary); text-align: center;">Your cart is empty</p>';
+            const order = priceCart(cart, countryInput.value);
+            if (order.lines.length === 0) {
+                document.getElementById('summaryItems').innerHTML = '<p style="color: var(--text-secondary); text-align: center;">Your cart is empty — <a href="index.html" style="color: var(--accent);">back to the shop</a></p>';
                 payBtn.disabled = true;
                 return;
             }
-
-            const html = cart.map(item => `
+            document.getElementById('summaryItems').innerHTML = order.lines.map(l => `
                 <div class="summary-item">
-                    <span class="summary-item-name">${item.name} × ${item.qty}</span>
-                    <span class="summary-item-price">$${(item.price * item.qty).toFixed(2)}</span>
+                    <span class="summary-item-name">${l.name} × ${l.qty}</span>
+                    <span class="summary-item-price">${formatMoney(l.total)}</span>
                 </div>
             `).join('');
-            document.getElementById('summaryItems').innerHTML = html;
             payBtn.disabled = false;
         }
 
@@ -639,25 +638,22 @@
             clearMessages();
 
             try {
-                const totals = calculateTotals();
-                const amount = Math.round(totals.total * 100); // Stripe uses cents
-
-                // Create payment intent on your backend
+                // The server prices the order from the catalogue; we only send ids and quantities.
                 const response = await fetch('/api/create-payment-intent', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        amount,
-                        email: emailInput.value,
-                        cart: cart,
+                        email: emailInput.value.trim(),
+                        country: countryInput.value,
+                        cart: cart.map(({ id, qty }) => ({ id, qty })),
                     }),
                 });
 
+                const data = await response.json().catch(() => ({}));
                 if (!response.ok) {
-                    throw new Error('Failed to create payment intent');
+                    throw new Error(data.error || 'Could not start payment');
                 }
-
-                const { clientSecret } = await response.json();
+                const { clientSecret } = data;
 
                 // Confirm payment with Stripe
                 const { paymentIntent, error } = await stripe.confirmCardPayment(clientSecret, {
@@ -683,7 +679,10 @@
                     payBtn.disabled = false;
                 } else if (paymentIntent.status === 'succeeded') {
                     showSuccess(`✅ Payment successful! Order ID: ${paymentIntent.id}`);
-                    localStorage.removeItem('peptidepro_cart');
+                    try {
+                        localStorage.removeItem(CART_KEY);
+                        sessionStorage.setItem('hpl_email', emailInput.value.trim());
+                    } catch (e) {}
                     setTimeout(() => {
                         window.location.href = `success.html?id=${paymentIntent.id}`;
                     }, 2000);
@@ -712,21 +711,17 @@
             successMsg.classList.remove('show');
         }
 
-        // Card element error handling
-        if (cardElement) {
-            cardElement.addEventListener('change', (event) => {
-                if (event.error) {
-                    showError(event.error.message);
-                } else {
-                    clearMessages();
-                }
-            });
-        }
+        // Countries we ship to (Ireland first)
+        countryInput.innerHTML = Object.entries(SHOP.countries)
+            .map(([code, name]) => `<option value="${code}">${name}</option>`).join('');
+        countryInput.value = 'IE';
+        countryInput.addEventListener('change', () => { renderCartItems(); calculateTotals(); });
 
         // Initialize
         loadCart();
         renderCartItems();
         calculateTotals();
+        initStripe();
     </script>
 </body>
 </html>

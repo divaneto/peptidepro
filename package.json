@@ -1,21 +1,22 @@
 {
-  "name": "peptidepro",
+  "name": "hplpeptides",
   "version": "1.0.0",
-  "description": "PeptidePro - Premium Research Peptides E-Commerce Store with Stripe Integration",
+  "description": "HPL Peptides (hplpeptides.ie) — research peptide shop with Stripe checkout",
   "main": "index.html",
   "scripts": {
-    "dev": "npx http-server -p 3000 -c-1",
+    "dev": "npx vercel dev",
     "build": "echo 'Static site with serverless functions'",
-    "start": "npx http-server"
+    "start": "npx http-server",
+    "dev:static": "npx http-server -p 3000 -c-1"
   },
   "keywords": [
     "peptides",
     "research",
     "e-commerce",
     "stripe",
-    "lab supplies"
+    "ireland"
   ],
-  "author": "PeptidePro Team",
+  "author": "HPL Peptides",
   "license": "MIT",
   "dependencies": {
     "stripe": "^12.0.0"
@@ -24,6 +25,6 @@
     "http-server": "^14.1.1"
   },
   "engines": {
-    "node": "18.x"
+    "node": ">=18"
   }
 }

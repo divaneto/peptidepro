@@ -1,44 +1,56 @@
 import Stripe from 'stripe';
+import '../catalog.js'; // defines globalThis.HPL
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+const { SHOP, priceCart } = globalThis.HPL;
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   try {
-    const { amount, email, cart } = req.body;
+    const { email, cart, country } = req.body || {};
 
-    // Validate input
-    if (!amount || amount < 100) {
-      return res.status(400).json({ error: 'Invalid amount' });
+    if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'A valid email address is required' });
+    }
+    if (!country || !SHOP.countries[country]) {
+      return res.status(400).json({ error: 'We currently ship to Ireland and EU countries only' });
     }
 
-    if (!email || !cart || cart.length === 0) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    // Never trust client prices: re-price every line from the catalogue.
+    const order = priceCart(cart, country);
+    if (order.lines.length === 0) {
+      return res.status(400).json({ error: 'Your cart is empty' });
     }
 
-    // Create payment intent
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: Math.round(amount), // Already in cents from frontend
-      currency: 'usd',
+      amount: order.total,
+      currency: SHOP.currency,
       receipt_email: email,
+      payment_method_types: ['card'], // matches the Card Element on checkout.html
       metadata: {
-        order_items: JSON.stringify(cart),
-        item_count: cart.reduce((sum, item) => sum + item.qty, 0),
+        shop: SHOP.domain,
+        country,
+        // Stripe metadata values are limited to 500 chars.
+        items: order.lines.map((l) => `${l.id}x${l.qty}`).join(',').slice(0, 500),
+        subtotal: String(order.subtotal),
+        shipping: String(order.shipping),
+        vat_included: String(order.vatIncluded),
       },
-      description: `PeptidePro Research Peptides Order - ${cart.length} items`,
+      description: `${SHOP.name} order – ${order.lines.reduce((s, l) => s + l.qty, 0)} item(s)`,
     });
 
     return res.status(200).json({
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id,
+      order,
     });
   } catch (error) {
     console.error('Stripe error:', error);
-    return res.status(500).json({
-      error: error.message || 'Payment intent creation failed',
-    });
+    return res.status(500).json({ error: 'Could not start payment. Please try again.' });
   }
 }

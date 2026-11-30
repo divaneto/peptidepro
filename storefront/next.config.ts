@@ -3,6 +3,13 @@ import type { NextConfig } from "next"
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Old WordPress-era URLs used by the live site.
+  async redirects() {
+    return ["terms", "privacy", "cookies", "shipping", "research-use-policy"].flatMap((slug) => [
+      { source: `/${slug}`, destination: `/legal/${slug}`, permanent: true },
+      { source: `/${slug}/`, destination: `/legal/${slug}`, permanent: true },
+    ])
+  },
   async headers() {
     return [
       {

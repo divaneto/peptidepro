@@ -53,6 +53,18 @@ services:
       MEDUSA_BACKEND_URL: https://${ADMIN_DOMAIN}
       STRIPE_API_KEY: ${STRIPE_API_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Transactional email (order confirmations, password resets, contact form, newsletter code)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-HPL Peptides <lab@hplpeptides.ie>}
+      SHOP_EMAIL: ${CONTACT_EMAIL:-lab@hplpeptides.ie}
+      STOREFRONT_URL: https://${SHOP_DOMAIN}
+      WELCOME_PROMO_CODE: ${WELCOME_PROMO_CODE:-WELCOME10}
+      BANK_ACCOUNT_NAME: ${BANK_ACCOUNT_NAME:-}
+      BANK_IBAN: ${BANK_IBAN:-}
+      BANK_BIC: ${BANK_BIC:-}
     volumes:
       - uploads:/app/static
     # Only reachable from the other containers and from the VPS itself (for SSH tunnelling).
@@ -75,6 +87,7 @@ services:
       BANK_ACCOUNT_NAME: ${BANK_ACCOUNT_NAME:-}
       BANK_IBAN: ${BANK_IBAN:-}
       BANK_BIC: ${BANK_BIC:-}
+      COOKIEYES_ID: ${COOKIEYES_ID-820ecbb95c410b8cc1f3eaddf4bb9544}
     ports:
       - "127.0.0.1:8000:8000"
 

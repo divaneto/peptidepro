@@ -2,6 +2,7 @@ import { CreateInventoryLevelInput, ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules, ProductStatus } from "@medusajs/framework/utils"
 import {
   createApiKeysWorkflow,
+  createPromotionsWorkflow,
   createInventoryLevelsWorkflow,
   createProductCategoriesWorkflow,
   createProductsWorkflow,
@@ -190,23 +191,33 @@ export default async function seedHpl({ container }: ExecArgs) {
   await createProductsWorkflow(container).run({
     input: {
       products: CATALOGUE.map((p) => {
-        const optionTitle = p.optionTitle || "Size"
+        const optionTitle = "Size"
         return {
           title: p.title,
-          subtitle: p.subtitle,
+          subtitle: p.subtitle ?? undefined,
           handle: p.handle,
           status: ProductStatus.PUBLISHED,
           category_ids: [categoryId(p.category)],
           shipping_profile_id: profile.id,
-          description: `${p.title} research material supplied as a sealed lyophilised vial, for in-vitro laboratory research use only. Not for human or veterinary use.`,
+          // Full "About" tab content (HTML), exactly as on the live site.
+          description: p.description_html,
+          metadata: {
+            rank: p.rank,
+            lead: p.lead,
+            badge: p.badge,
+            spec: p.spec,
+            research: p.research,
+            terms: p.terms,
+          },
           options: [{ title: optionTitle, values: p.variants.map((v) => v.title) }],
-          variants: p.variants.map((v) => ({
+          variants: p.variants.map((v, i) => ({
             title: v.title,
-            sku: `${p.handle}-${v.title}`.toUpperCase().replace(/[^A-Z0-9]+/g, "-"),
+            sku: v.sku,
             options: { [optionTitle]: v.title },
             manage_inventory: true,
             allow_backorder: false,
-            metadata: v.lot ? { lot_number: v.lot } : undefined,
+            variant_rank: i,
+            metadata: { lot_number: v.lot, is_default: v.default },
             prices: [{ amount: v.price, currency_code: "eur" }],
           })),
           sales_channels: [{ id: channel.id }],
@@ -215,16 +226,12 @@ export default async function seedHpl({ container }: ExecArgs) {
     },
   })
 
-  // Stock: 100 units for in-stock variants, 0 for out-of-stock.
+  // Stock: 100 units for in-stock sizes, 0 for out-of-stock ones.
   const { data: variants } = await query.graph({
     entity: "product_variant",
     fields: ["sku", "inventory_items.inventory_item_id"],
   })
-  const outOfStock = new Set(
-    CATALOGUE.flatMap((p) =>
-      p.variants.filter((v) => !v.inStock).map((v) => `${p.handle}-${v.title}`.toUpperCase().replace(/[^A-Z0-9]+/g, "-"))
-    )
-  )
+  const outOfStock = new Set(CATALOGUE.flatMap((p) => p.variants.filter((v) => !v.inStock).map((v) => v.sku)))
   const levels: CreateInventoryLevelInput[] = variants.flatMap((v: any) =>
     (v.inventory_items || []).map((ii: any) => ({
       location_id: location.id,
@@ -240,9 +247,24 @@ export default async function seedHpl({ container }: ExecArgs) {
       ...c,
       lot_key: normaliseLot(c.lot_number),
       issued_at: c.issued_at ? new Date(c.issued_at) : null,
-      status: "released" as const,
+      status: ((c as any).status ?? "released") as "released" | "pending" | "withdrawn",
     }))
   )
+
+  // ── Newsletter welcome code (emailed by /store/newsletter) ─────────────
+  await createPromotionsWorkflow(container).run({
+    input: {
+      promotionsData: [
+        {
+          code: process.env.WELCOME_PROMO_CODE || "WELCOME10",
+          type: "standard",
+          status: "active",
+          is_automatic: false,
+          application_method: { type: "percentage", target_type: "order", allocation: "across", value: 10, currency_code: "eur" },
+        } as any,
+      ],
+    },
+  })
 
   logger.info("──────────────────────────────────────────────")
   logger.info("HPL Peptides store seeded.")

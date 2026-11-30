@@ -7,6 +7,8 @@ export const CertificateBody = z.object({
   purity: z.string().trim().regex(/^\d{1,3}(\.\d{1,3})?$/, "Purity as a number, e.g. 99.52").nullish(),
   method: z.string().trim().min(1).optional(),
   lab: z.string().trim().min(1).optional(),
+  identity: z.string().trim().min(1).optional(),
+  specification: z.string().trim().min(1).optional(),
   issued_at: z.coerce.date().nullish(),
   document_url: z.string().trim().url().nullish().or(z.literal("").transform(() => null)),
   status: z.enum(["pending", "released", "withdrawn"]).optional(),

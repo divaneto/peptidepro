@@ -20,3 +20,6 @@ export const CATEGORIES = [
   { handle: "consumables", name: "Consumables" },
   { handle: "equipment", name: "Equipment" },
 ] as const
+
+/** Products in the home page "Documented to the batch." row (as on the live site). */
+export const FEATURED = ["bacteriostatic-water-10ml", "retatrutide-10mg", "wolverine-blend-10mg", "bpc-157"]

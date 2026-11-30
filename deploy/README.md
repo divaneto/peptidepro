@@ -106,7 +106,14 @@ docker compose up -d storefront         # picks up the publishable key
 The shop is now live on https://hplpeptides.ie and the admin on
 https://admin.hplpeptides.ie/app.
 
-## 7. Card payments (Stripe)
+## 7. Email
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `deploy/.env` (any SMTP
+service: Brevo, Postmark, Amazon SES, Mailgun, Google Workspace…), then `docker compose up -d`.
+Add the provider's SPF/DKIM records for hplpeptides.ie in Cloudflare DNS so emails aren't marked as spam.
+Until SMTP is set, emails are written to `docker compose logs backend` instead.
+
+## 8. Card payments (Stripe, optional)
 
 1. Stripe Dashboard → Developers → API keys: put the secret key in `STRIPE_API_KEY`
    and the publishable key in `STRIPE_PUBLISHABLE_KEY`.
@@ -123,7 +130,7 @@ https://admin.hplpeptides.ie/app.
 Without Stripe the shop still works with **bank transfer**: the order is
 *Authorized*, and you press **Capture payment** in the admin once the money arrives.
 
-## 8. Off-site backups
+## 9. Off-site backups
 
 ```bash
 rclone config        # create a remote, e.g. "b2" (Backblaze B2) or "box" (Hetzner Storage Box, SFTP)

@@ -1,176 +1,30 @@
 import Link from "next/link"
-import { CheckCircle, DocIcon, LockIcon, TruckIcon } from "@/components/Icons"
-import ProductCard from "@/components/ProductCard"
-import { CATEGORIES } from "@/lib/config"
-import { byLot, categoryCounts, listCertificates, listProducts } from "@/lib/data"
-import { date } from "@/lib/format"
-import { FAQ } from "./help/faq"
+import faq from "../../content/faq.json"
+import { ArticleCard, CategoryCard, ReleaseRow } from "@/components/live/cards"
+import { Faq } from "@/components/live/Faq"
+import ProductCard from "@/components/live/ProductCard"
+import { getCatalog, getCertificates } from "@/lib/catalog"
+import { CATEGORIES, FEATURED } from "@/lib/config"
+import { ARTICLES } from "@/lib/content"
+import { shortDate } from "@/lib/format"
+import { ROUTES } from "@/lib/routes"
 
 export const dynamic = "force-dynamic"
 
+const FAQ = faq as Record<"home" | "help", { q: string; a: string }[]>
+
+/** Home page — markup converted from the live hplpeptides.ie home page. */
 export default async function Home() {
-  const [products, certs] = await Promise.all([listProducts(), listCertificates()])
-  const counts = categoryCounts(products)
-  const lots = byLot(certs)
+  const [catalog, certs] = await Promise.all([getCatalog(), getCertificates()])
+  const featured = FEATURED.map((h) => catalog.find((p) => p.slug === h)).filter((p) => !!p)
   const released = certs.filter((c) => c.status === "released")
-  const featured = products.slice(0, 4)
-  const sample = released.find((c) => c.purity) || released[0]
+  const sample = released.find((c) => c.purity) || null
+  const counts: Record<string, number> = {}
+  for (const p of catalog) if (p.categoryHandle) counts[p.categoryHandle] = (counts[p.categoryHandle] || 0) + 1
 
   return (
     <>
-      <section className="hero">
-        <div className="hero-media" aria-hidden="true" />
-        <div className="container">
-          <div className="hero-inner">
-            <h1 className="display">Research peptides, documented to the lot.</h1>
-            <p className="lead">
-              Every batch goes to an independent lab for HPLC testing. Each certificate is published against the lot number on
-              your vial as the result returns.
-            </p>
-            <div className="row" style={{ gap: 20 }}>
-              <Link href="/products" className="btn btn-primary btn-lg">Shop Compounds →</Link>
-              <Link href="/coa-library" className="btn-ghost link-arrow">Verify a COA</Link>
-            </div>
-          </div>
-        </div>
-        <div className="trust-strip">
-          <div><CheckCircle /> Independent HPLC testing</div>
-          <div><DocIcon /> Batch COAs published in full</div>
-          <div><TruckIcon /> Tracked dispatch</div>
-          <div><LockIcon /> Secure checkout</div>
-        </div>
-      </section>
-
-      <section className="dark section rounded-bottom" style={{ marginTop: -28, paddingTop: 116 }}>
-        <div className="container">
-          <div className="spread" style={{ marginBottom: 40 }}>
-            <h2 className="heading">Documented to<br />the batch.</h2>
-            <p className="small secondary">Certificates are published as each result returns.</p>
-            <Link href="/products" className="link-arrow">View all →</Link>
-          </div>
-          <div className="grid grid-4">
-            {featured.map((p) => <ProductCard key={p.id} product={p} certs={lots} />)}
-          </div>
-          <div className="grid grid-3" style={{ marginTop: 24 }}>
-            <div className="stat"><strong>{products.length}</strong><span className="small secondary">compounds available</span></div>
-            <div className="stat"><strong>99%+</strong><span className="small secondary">minimum purity specification</span></div>
-            <div className="stat"><strong className="mono">Every lot</strong><span className="small secondary">sent for independent HPLC testing</span></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <p className="eyebrow">How it works</p>
-          <h2 className="heading" style={{ marginTop: 8 }}>Three steps.<br />Nothing hidden.</h2>
-          <div className="grid grid-3" style={{ marginTop: 48 }}>
-            {[
-              ["Select a compound", "Class, strength and current lot number listed on every product record."],
-              ["Check the batch certificate", "Look up the lot number and read the independent HPLC and MS results before ordering."],
-              ["Tracked shipping", "Discreet outer packaging, tracked dispatch, guest checkout available."],
-            ].map(([t, d], i) => (
-              <div key={t} className="stack">
-                <span className="step-num">0{i + 1}</span>
-                <h3 className="subheading" style={{ fontSize: 18 }}>{t}</h3>
-                <p className="small secondary" style={{ maxWidth: 300 }}>{d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section" style={{ background: "var(--surface-sunken)" }}>
-        <div className="container split">
-          <div className="stack">
-            <p className="eyebrow">Verification</p>
-            <h2 className="heading">Check the certificate<br />before you buy.</h2>
-            <p className="secondary" style={{ maxWidth: 460 }}>
-              Each vial is labelled with a lot number. Enter that number in the COA library and the certificate for that exact
-              batch is returned — testing laboratory, method, HPLC purity figure and date of analysis. Where a lot is still at the
-              laboratory, the product page says so and claims no purity figure for it.
-            </p>
-            <div><Link href="/coa-library" className="btn btn-primary">Verify a COA</Link></div>
-          </div>
-          {sample && (
-            <div className="cert">
-              <div className="spread" style={{ alignItems: "center", marginBottom: 16 }}>
-                <div>
-                  <div style={{ fontWeight: 500 }}>Certificate of Analysis</div>
-                  <div className="caption secondary">{sample.product_title}</div>
-                </div>
-                <span className="badge">Verified</span>
-              </div>
-              <dl style={{ margin: 0 }}>
-                <div className="cert-row"><dt>Lot number</dt><dd>{sample.lot_number}</dd></div>
-                <div className="cert-row"><dt>HPLC purity</dt><dd className="success">{sample.purity ? `${sample.purity}%` : "—"}</dd></div>
-                <div className="cert-row"><dt>Method</dt><dd>{sample.method}</dd></div>
-                <div className="cert-row"><dt>Testing lab</dt><dd>{sample.lab}</dd></div>
-                <div className="cert-row"><dt>Date of analysis</dt><dd>{date(sample.issued_at)}</dd></div>
-              </dl>
-              <Link href={`/coa-library?lot=${encodeURIComponent(sample.lot_number)}`} className="link-arrow" style={{ display: "inline-block", marginTop: 16, color: "var(--brand)" }}>
-                Open this certificate →
-              </Link>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <div className="spread" style={{ marginBottom: 32 }}>
-            <h2 className="heading">Browse by category</h2>
-            <Link href="/products" className="link-arrow">View all compounds →</Link>
-          </div>
-          <div className="grid grid-4">
-            {CATEGORIES.map((c) => (
-              <Link key={c.handle} href={`/products?category=${c.handle}`} className="stack">
-                <div className="card vial-frame" style={{ aspectRatio: "4/3" }}><span className="eyebrow">{c.name}</span></div>
-                <div className="spread" style={{ alignItems: "center" }}>
-                  <span style={{ fontWeight: 500 }}>{c.name}</span>
-                  <span className="mono caption secondary">{counts[c.handle] ?? ""}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {released.length > 0 && (
-        <section className="section-sm">
-          <div className="container">
-            <div className="spread" style={{ marginBottom: 24 }}>
-              <h2 className="heading">Recent batch releases</h2>
-              <Link href="/coa-library" className="link-arrow">COA library →</Link>
-            </div>
-            <div className="table-scroll">
-              <table className="table">
-                <tbody>
-                  {released.slice(0, 5).map((c) => (
-                    <tr key={c.id}>
-                      <td style={{ fontWeight: 500 }}><Link href={`/coa-library?lot=${encodeURIComponent(c.lot_number)}`}>{c.product_title}</Link></td>
-                      <td className="mono caption secondary">{c.lot_number}</td>
-                      <td className="mono caption success">{c.purity ? `${c.purity}%` : "—"}</td>
-                      <td className="mono caption secondary" style={{ textAlign: "right" }}>{date(c.issued_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="section">
-        <div className="container" style={{ maxWidth: 820 }}>
-          <p className="eyebrow">Questions</p>
-          <h2 className="heading" style={{ marginTop: 8, marginBottom: 24 }}>Before you order.</h2>
-          <div className="faq">
-            {FAQ.slice(0, 6).map(([q, a]) => (
-              <details key={q}><summary>{q}</summary><p>{a}</p></details>
-            ))}
-          </div>
-        </div>
-      </section>
+<section id="top" style={{ position: "relative", minHeight: "calc(100vh - 112px)", display: "flex", alignItems: "flex-start", justifyContent: "flex-start", padding: "calc(clamp(120px,15vh,170px) + var(--hpl-maintenance-notice-height)) clamp(24px,5vw,72px) clamp(132px,17vh,196px)", textAlign: "left", overflow: "hidden", background: "var(--surface-tint)" }}><div style={{ position: "absolute", left: "0", right: "0", bottom: "0", height: "40px", background: "var(--surface-dark)" }}></div><div style={{ position: "absolute", inset: "0", borderRadius: "0 0 var(--radius-lg) var(--radius-lg)", overflow: "hidden" }}><div id="hpl-hero-img" style={{ position: "absolute", inset: "0", backgroundColor: "var(--surface-sunken)", backgroundImage: "url(/img/hero-poster.jpg)", backgroundSize: "cover", backgroundPosition: "100% 42%" }}></div><div data-m="heroveil" style={{ position: "absolute", inset: "0", pointerEvents: "none", backgroundImage: "linear-gradient(to top,rgba(244,242,251,0.92) 0px,rgba(244,242,251,0.72) 96px,rgba(244,242,251,0) 210px)" }}></div></div><div style={{ position: "relative", zIndex: 1, maxWidth: "1240px", width: "100%", margin: "0 auto" }}><h1 style={{ fontSize: "var(--text-display)", lineHeight: "var(--leading-display)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-display)", margin: "clamp(48px,7vh,96px) 0 0", maxWidth: "24ch", color: "var(--text-primary)" }}>Research peptides, documented to the lot.</h1><h2 style={{ lineHeight: "var(--leading-body)", color: "var(--text-primary)", maxWidth: "52ch", margin: "20px 0 0", fontSize: "var(--text-lead)", fontWeight: "var(--weight-regular)", letterSpacing: "0" }}>Every batch goes to an independent lab for HPLC testing. Each certificate is published against the lot number on your vial as the result returns.</h2><div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "14px", justifyContent: "flex-start", marginTop: "32px" }}><Link className="hpl-btn-primary" style={{ display: "inline-flex", alignItems: "center", gap: "6px", whiteSpace: "nowrap", fontSize: "var(--text-small)", fontWeight: "var(--weight-medium)", padding: "12px 24px", borderRadius: "var(--radius-pill)" }} href="/products">Shop Compounds<span className="hpl-arrow" style={{ display: "inline-block", overflow: "hidden" }}>→</span></Link><Link className="hpl-textlink" style={{ alignSelf: "center", fontSize: "var(--text-small)", fontWeight: "var(--weight-medium)", color: "var(--text-primary)", paddingBottom: "2px" }} href="/coa-library">Verify a COA</Link></div></div><div style={{ position: "absolute", left: "0", right: "0", bottom: "0", zIndex: 2, borderRadius: "0 0 var(--radius-lg) var(--radius-lg)", borderTop: "1px solid rgba(23,16,43,0.12)" }}><div style={{ maxWidth: "1240px", margin: "0 auto", padding: "0 28px", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(158px,1fr))" }}><div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "18px 16px 18px 0", fontSize: "var(--text-caption)", color: "var(--text-secondary)", letterSpacing: "-0.005em" }}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7.25"></circle><path d="M6.75 10.25l2.25 2.25 4.25-4.75" strokeLinecap="round" strokeLinejoin="round"></path></svg>Independent HPLC testing</div><div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "18px 16px", borderLeft: "1px solid rgba(23,16,43,0.09)", fontSize: "var(--text-caption)", color: "var(--text-secondary)", letterSpacing: "-0.005em" }}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="4.25" y="2.75" width="11.5" height="14.5" rx="2"></rect><line x1="7.25" y1="7.25" x2="12.75" y2="7.25" strokeLinecap="round"></line><line x1="7.25" y1="10.5" x2="12.75" y2="10.5" strokeLinecap="round"></line><line x1="7.25" y1="13.75" x2="10.25" y2="13.75" strokeLinecap="round"></line></svg>Batch COAs published in full</div><div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "18px 16px", borderLeft: "1px solid rgba(23,16,43,0.09)", fontSize: "var(--text-caption)", color: "var(--text-secondary)", letterSpacing: "-0.005em" }}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2.75" y="5.75" width="10" height="8.5" rx="1.5"></rect><path d="M12.75 8.75h2.5l2 2.75v2.75h-4.5z"></path><circle cx="6.25" cy="15.5" r="1.5"></circle><circle cx="14.25" cy="15.5" r="1.5"></circle></svg>Tracked dispatch</div><div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "18px 16px", borderLeft: "1px solid rgba(23,16,43,0.09)", fontSize: "var(--text-caption)", color: "var(--text-secondary)", letterSpacing: "-0.005em" }}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3.75" y="8.75" width="12.5" height="8.5" rx="2"></rect><path d="M6.75 8.75V6.5a3.25 3.25 0 016.5 0v2.25" strokeLinecap="round"></path></svg>Secure checkout</div></div></div></section><section id="featured" style={{ position: "relative", zIndex: 3, background: "var(--surface-dark)", padding: "clamp(56px,7vw,88px) 24px 96px", color: "var(--text-on-dark)" }}><div style={{ maxWidth: "1240px", margin: "0 auto" }}><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(280px,100%),1fr))", gap: "clamp(17px,2.2vw,32px) clamp(21px,2.8vw,40px)", alignItems: "end" }}><h2 style={{ fontSize: "var(--text-heading)", lineHeight: "var(--leading-heading)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-heading)", margin: "0", maxWidth: "18ch" }}>Documented to the batch.</h2><p style={{ lineHeight: "var(--leading-body)", color: "var(--text-on-dark-secondary)", margin: "0", fontSize: "var(--text-caption)" }}>Certificates are published as each result returns.</p><Link className="hpl-link-on-dark" style={{ justifySelf: "end", alignSelf: "end", fontSize: "var(--text-body)", fontWeight: "var(--weight-medium)", paddingBottom: "3px", whiteSpace: "nowrap" }} href="/products">View all →</Link></div><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(248px,100%),1fr))", gap: "20px", marginTop: "52px" }}>{featured.map((p) => (<div key={p.slug} style={{ height: "100%" }}><ProductCard product={p} tone="dark" /></div>))}</div><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(240px,100%),1fr))", gap: "20px", marginTop: "20px" }}><div className="hpl-stat" data-tilt="soft" style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: "var(--surface-dark-raised)", border: "1px solid var(--border-dark)", borderRadius: "var(--radius-md)", padding: "clamp(16px,2.1vw,30px) 28px" }}><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-display)", lineHeight: 1, letterSpacing: "var(--tracking-heading)", color: "var(--text-on-dark)" }}>{catalog.length}</div><div style={{ fontSize: "var(--text-small)", color: "var(--text-on-dark-secondary)", marginTop: "10px" }}>compounds available</div></div><div className="hpl-stat" data-tilt="soft" style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: "var(--surface-dark-raised)", border: "1px solid var(--border-dark)", borderRadius: "var(--radius-md)", padding: "clamp(16px,2.1vw,30px) 28px" }}><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-display)", lineHeight: 1, letterSpacing: "var(--tracking-heading)", color: "var(--text-on-dark)" }}>99%+</div><div style={{ fontSize: "var(--text-small)", color: "var(--text-on-dark-secondary)", marginTop: "10px" }}>minimum purity specification</div></div><div className="hpl-stat" data-tilt="soft" style={{ position: "relative", overflow: "hidden", isolation: "isolate", background: "var(--surface-dark-raised)", border: "1px solid var(--border-dark)", borderRadius: "var(--radius-md)", padding: "clamp(16px,2.1vw,30px) 28px" }}><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-heading)", lineHeight: 1.15, letterSpacing: "var(--tracking-heading)", color: "var(--text-on-dark)", paddingTop: "6px" }}>Every lot</div><div style={{ fontSize: "var(--text-small)", color: "var(--text-on-dark-secondary)", marginTop: "10px" }}>sent for independent HPLC testing</div></div></div></div></section><section style={{ position: "relative", zIndex: 4, background: "var(--surface-tint)", borderRadius: "var(--radius-lg) var(--radius-lg) 0 0", marginTop: "-28px", padding: "clamp(46px,6.1vw,88px) 24px clamp(44px,5.8vw,84px)" }}><div style={{ maxWidth: "1240px", margin: "0 auto" }}><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-caption)", letterSpacing: "var(--tracking-eyebrow)", color: "var(--text-secondary)" }}>HOW IT WORKS</div><h2 style={{ fontSize: "var(--text-heading)", lineHeight: "var(--leading-heading)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-heading)", margin: "18px 0 0", maxWidth: "20ch" }}>Three steps. Nothing hidden.</h2><div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(260px,100%),1fr))", gap: "clamp(21px,2.8vw,40px) clamp(17px,2.2vw,32px)", marginTop: "56px" }}><div style={{ position: "relative", paddingTop: "clamp(27px,3.6vw,52px)" }}><span style={{ position: "absolute", top: "0", left: "0", width: "29px", height: "29px", borderRadius: "50%", background: "var(--surface-tint)", border: "1px solid var(--border-light)", display: "grid", placeItems: "center", fontFamily: "var(--font-mono)", fontSize: "var(--text-micro)", color: "var(--text-muted)" }}>01</span><h3 style={{ fontSize: "var(--text-step-title)", fontWeight: "var(--weight-medium)", letterSpacing: "var(--tracking-title)", margin: "0" }}>Select a compound</h3><p style={{ fontSize: "var(--text-body)", lineHeight: "var(--leading-body)", color: "var(--text-secondary)", margin: "10px 0 0", maxWidth: "36ch" }}>Sequence, class, CAS number and current lot listed on every product record.</p></div><div style={{ position: "relative", paddingTop: "clamp(27px,3.6vw,52px)" }}><span style={{ position: "absolute", top: "0", left: "0", width: "29px", height: "29px", borderRadius: "50%", background: "var(--surface-tint)", border: "1px solid var(--border-light)", display: "grid", placeItems: "center", fontFamily: "var(--font-mono)", fontSize: "var(--text-micro)", color: "var(--text-muted)" }}>02</span><h3 style={{ fontSize: "var(--text-step-title)", fontWeight: "var(--weight-medium)", letterSpacing: "var(--tracking-title)", margin: "0" }}>Check the batch certificate</h3><p style={{ fontSize: "var(--text-body)", lineHeight: "var(--leading-body)", color: "var(--text-secondary)", margin: "10px 0 0", maxWidth: "36ch" }}>Look up the lot number and read the independent HPLC and MS results before ordering.</p></div><div style={{ position: "relative", paddingTop: "clamp(27px,3.6vw,52px)" }}><span style={{ position: "absolute", top: "0", left: "0", width: "29px", height: "29px", borderRadius: "50%", background: "var(--surface-tint)", border: "1px solid var(--border-light)", display: "grid", placeItems: "center", fontFamily: "var(--font-mono)", fontSize: "var(--text-micro)", color: "var(--text-muted)" }}>03</span><h3 style={{ fontSize: "var(--text-step-title)", fontWeight: "var(--weight-medium)", letterSpacing: "var(--tracking-title)", margin: "0" }}>Tracked shipping</h3><p style={{ fontSize: "var(--text-body)", lineHeight: "var(--leading-body)", color: "var(--text-secondary)", margin: "10px 0 0", maxWidth: "36ch" }}>Discreet outer packaging, tracked dispatch, guest checkout available.</p></div></div></div></section><section id="verify" style={{ background: "var(--surface-sunken)", padding: "clamp(46px,6.1vw,88px) 24px" }}><div style={{ maxWidth: "1240px", margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(460px,100%),1fr))", gap: "clamp(33px,4.4vw,64px) clamp(42px,5.6vw,80px)", alignItems: "center" }}><div><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-caption)", letterSpacing: "var(--tracking-eyebrow)", color: "var(--text-secondary)" }}>VERIFICATION</div><h2 style={{ fontSize: "var(--text-heading)", lineHeight: "var(--leading-heading)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-heading)", margin: "18px 0 0", maxWidth: "20ch" }}>Check the certificate before you buy.</h2><p style={{ fontSize: "var(--text-lead)", lineHeight: "var(--leading-body)", color: "var(--text-secondary)", margin: "20px 0 0", maxWidth: "60ch" }}>Each vial is labelled with a lot number. Enter that number in the COA library and the certificate for that exact batch is returned — testing laboratory, method, HPLC purity figure and date of analysis. Where a lot is still at the laboratory, the product page says so and claims no purity figure for it. Certificates are published whether or not you have ordered.</p><div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "14px", marginTop: "32px" }}><Link className="hpl-btn-primary" style={{ display: "inline-flex", alignItems: "center", gap: "6px", whiteSpace: "nowrap", fontSize: "var(--text-small)", fontWeight: "var(--weight-medium)", padding: "12px 24px", borderRadius: "var(--radius-pill)" }} href="/coa-library">Verify a COA<span className="hpl-arrow" style={{ display: "inline-block", overflow: "hidden" }}>→</span></Link></div></div>{sample && (<div data-m="annotated" style={{ position: "relative", padding: "8px 0" }}><div style={{ background: "var(--surface)", border: "1px solid var(--border-light)", borderRadius: "var(--radius-md)", padding: "clamp(16px,2.1vw,30px) clamp(17px,2.2vw,32px) clamp(18px,2.4vw,34px)", boxShadow: "0 24px 50px -30px rgba(23,16,43,0.35)" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "1px solid var(--border-light)", paddingBottom: "18px" }}><div><div style={{ fontSize: "var(--text-body)", fontWeight: "var(--weight-medium)", whiteSpace: "nowrap" }}>Certificate of Analysis</div><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-caption)", color: "var(--text-secondary)", marginTop: "5px" }}>{sample.product_title}</div></div><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-caption)", color: "var(--success)", border: "1px solid var(--success-border)", borderRadius: "8px", padding: "5px 9px" }}>VERIFIED</div></div><div data-m="cols2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2px", marginTop: "18px", fontFamily: "var(--font-mono)", fontSize: "var(--text-small)" }}><span style={{ display: "contents" }}><div style={{ padding: "11px 12px", background: "var(--surface-sunken)", color: "var(--text-secondary)" }}>LOT NUMBER</div><div style={{ padding: "11px 12px", background: "var(--surface-sunken)", whiteSpace: "nowrap" }}>{sample.lot_number}</div></span><span style={{ display: "contents" }}><div style={{ padding: "11px 12px", color: "var(--text-secondary)" }}>HPLC PURITY</div><div style={{ padding: "11px 12px", color: "var(--success)", whiteSpace: "nowrap" }}>{sample.purity ? `${sample.purity}%` : "—"}</div></span><span style={{ display: "contents" }}><div style={{ padding: "11px 12px", background: "var(--surface-sunken)", color: "var(--text-secondary)" }}>METHOD</div><div style={{ padding: "11px 12px", background: "var(--surface-sunken)", whiteSpace: "nowrap" }}>{sample.method}</div></span><span style={{ display: "contents" }}><div style={{ padding: "11px 12px", color: "var(--text-secondary)" }}>TESTING LAB</div><div style={{ padding: "11px 12px", whiteSpace: "nowrap" }}>{sample.lab}</div></span><span style={{ display: "contents" }}><div style={{ padding: "11px 12px", background: "var(--surface-sunken)", color: "var(--text-secondary)" }}>DATE OF ANALYSIS</div><div style={{ padding: "11px 12px", background: "var(--surface-sunken)", whiteSpace: "nowrap" }}>{shortDate(sample.issued_at)}</div></span></div><div style={{ marginTop: "20px" }}><Link className="hpl-textlink" style={{ fontSize: "var(--text-small)", fontWeight: 500, color: "var(--brand)" }} href={ROUTES.coaLot(sample.lot_number)}>Open this certificate →</Link></div></div></div>)}</div></section><section style={{ background: "var(--surface-tint)", padding: "clamp(46px,6.1vw,88px) 24px" }}><div style={{ maxWidth: "1240px", margin: "0 auto" }}><div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "24px" }}><h2 style={{ fontSize: "var(--text-heading)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-heading)", margin: "0" }}>Browse by category</h2><Link style={{ fontSize: "var(--text-body)" }} href="/products">View all compounds →</Link></div><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(220px,100%),1fr))", gap: "20px", marginTop: "28px" }}>{CATEGORIES.map((c) => <CategoryCard key={c.handle} handle={c.handle} name={c.name} count={counts[c.handle] ?? 0} />)}</div></div></section><section id="learn" style={{ background: "var(--surface-tint)", padding: "24px 24px clamp(46px,6.1vw,88px)" }}><div style={{ maxWidth: "1240px", margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(360px,100%),1fr))", gap: "clamp(29px,3.9vw,56px) clamp(37px,5.0vw,72px)", alignItems: "center" }}><div><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-caption)", letterSpacing: "var(--tracking-eyebrow)", color: "var(--text-secondary)" }}>LEARN</div><h2 style={{ fontSize: "var(--text-heading)", lineHeight: "var(--leading-heading)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-heading)", margin: "18px 0 0", maxWidth: "20ch" }}>Understand what you’re buying.</h2><p style={{ fontSize: "var(--text-lead)", lineHeight: "var(--leading-body)", color: "var(--text-secondary)", margin: "20px 0 0", maxWidth: "56ch" }}>Reference material for researchers: sequence and structural data, analytical methodology, how to read a chromatogram, storage and handling of lyophilised material, and the citation trail behind each compound class.</p><Link className="hpl-btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: "6px", whiteSpace: "nowrap", marginTop: "30px", padding: "12px 24px", borderRadius: "var(--radius-pill)", fontSize: "var(--text-small)", fontWeight: "var(--weight-medium)" }} href="/learn">Read the guides<span className="hpl-arrow" style={{ display: "inline-block", overflow: "hidden" }}>→</span></Link></div><div style={{ height: "480px", borderRadius: "var(--radius-md)", background: "var(--surface-sunken)", backgroundImage: "url(/img/hero-poster.jpg)", backgroundSize: "cover", backgroundPosition: "center", border: "1px solid var(--border-light)" }}></div></div><div style={{ maxWidth: "1240px", margin: "56px auto 0", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(280px,100%),1fr))", gap: "24px" }}>{ARTICLES.slice(0, 3).map((a) => <ArticleCard key={a.slug} article={a} />)}</div></section><section style={{ background: "var(--surface)", padding: "clamp(46px,6.1vw,88px) 24px" }}><div style={{ maxWidth: "1240px", margin: "0 auto" }}><div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "24px" }}><h2 style={{ fontSize: "var(--text-heading)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-heading)", margin: "0" }}>Recent batch releases</h2><Link style={{ fontSize: "var(--text-body)" }} href="/coa-library">COA library →</Link></div><div style={{ marginTop: "28px", border: "1px solid var(--border-light)", borderRadius: "var(--radius-md)", overflow: "hidden" }}>{released.slice(0, 4).map((c) => <ReleaseRow key={c.id} cert={c} />)}</div></div></section><section style={{ background: "var(--surface-tint)", padding: "clamp(46px,6.1vw,88px) 24px" }}><div style={{ maxWidth: "820px", margin: "0 auto" }}><div style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-caption)", letterSpacing: "var(--tracking-eyebrow)", color: "var(--text-secondary)" }}>QUESTIONS</div><h2 style={{ fontSize: "var(--text-heading)", lineHeight: "var(--leading-heading)", fontWeight: "var(--weight-light)", letterSpacing: "var(--tracking-heading)", margin: "18px 0 0", maxWidth: "20ch" }}>Before you order.</h2><div style={{ marginTop: "32px" }}><Faq items={FAQ.home} /></div></div></section>
     </>
   )
 }

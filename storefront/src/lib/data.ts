@@ -13,6 +13,8 @@ export type Certificate = {
   purity: string | null
   method: string
   lab: string
+  identity?: string
+  specification?: string
   issued_at: string | null
   document_url: string | null
   status: "pending" | "released" | "withdrawn"
@@ -21,7 +23,7 @@ export type Certificate = {
 export type Product = HttpTypes.StoreProduct
 
 const PRODUCT_FIELDS =
-  "id,title,subtitle,handle,description,thumbnail,*categories,*options,*options.values,*variants,*variants.options,*variants.calculated_price,+variants.inventory_quantity,+variants.metadata,+variants.manage_inventory,+variants.allow_backorder"
+  "id,title,subtitle,handle,description,thumbnail,metadata,*categories,*options,*options.values,*variants,*variants.options,*variants.calculated_price,+variants.inventory_quantity,+variants.metadata,+variants.manage_inventory,+variants.allow_backorder,+variants.variant_rank,+variants.sku"
 
 let regionCache: { region: HttpTypes.StoreRegion; at: number } | null = null
 
@@ -68,7 +70,7 @@ export function categoryCounts(products: Product[]): Record<string, number> {
 
 export async function listCertificates(limit = 200): Promise<Certificate[]> {
   try {
-    const { certificates } = await sdk.client.fetch<{ certificates: Certificate[] }>("/store/coa", { query: { limit } })
+    const { certificates } = await sdk.client.fetch<{ certificates: Certificate[] }>("/store/coa", { query: { limit, include_pending: "1" } })
     return certificates
   } catch {
     return []
@@ -99,7 +101,8 @@ export const inStock = (v: HttpTypes.StoreProductVariant) =>
 export const CART_COOKIE = "_hpl_cart_id"
 
 // "+" adds to Medusa's default cart fields, which include all the totals.
-const CART_FIELDS = "+metadata,+items.total,+items.subtotal,*items.variant,*items.product,*payment_collection.payment_sessions"
+const CART_FIELDS =
+  "+metadata,+original_item_total,+items.original_total,+items.total,+items.subtotal,*items.variant,+items.variant.inventory_quantity,+items.variant.metadata,+items.variant.manage_inventory,*items.product,*payment_collection.payment_sessions,*promotions"
 
 export async function getCart(): Promise<HttpTypes.StoreCart | null> {
   const id = (await cookies()).get(CART_COOKIE)?.value

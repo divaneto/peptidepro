@@ -134,6 +134,38 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "identity": {
+          "name": "identity",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'Confirmed'",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "specification": {
+          "name": "specification",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'≥ 99.0 %'",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "issued_at": {
           "name": "issued_at",
           "type": "timestamptz",

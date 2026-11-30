@@ -13,6 +13,8 @@ type Certificate = {
   purity: string | null
   method: string
   lab: string
+  identity: string
+  specification: string
   issued_at: string | null
   document_url: string | null
   status: "pending" | "released" | "withdrawn"
@@ -21,7 +23,7 @@ type Certificate = {
 
 const EMPTY = {
   lot_number: "", product_title: "", product_handle: "", purity: "", method: "RP-HPLC / MS",
-  lab: "Independent laboratory", issued_at: "", document_url: "", status: "released", notes: "",
+  lab: "Independent laboratory", identity: "Confirmed", specification: "≥ 99.0 %", issued_at: "", document_url: "", status: "released", notes: "",
 }
 
 const api = async (path: string, init?: RequestInit) => {
@@ -172,6 +174,8 @@ const CoaPage = () => {
             {field("purity", "HPLC purity % (leave empty until the lab returns)", { placeholder: "99.87" })}
             {field("method", "Method")}
             {field("lab", "Testing laboratory")}
+            {field("identity", "Identity (mass spectrometry)")}
+            {field("specification", "Specification")}
             {field("issued_at", "Date of analysis", { type: "date" })}
             {field("document_url", "Certificate PDF link", { placeholder: "https://…" })}
             <div className="flex flex-col gap-y-1">

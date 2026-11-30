@@ -16,13 +16,15 @@
     "@medusajs/admin-sdk": "2.22.7",
     "@medusajs/cli": "2.22.7",
     "@medusajs/framework": "2.22.7",
-    "@medusajs/medusa": "2.22.7"
+    "@medusajs/medusa": "2.22.7",
+    "nodemailer": "^6.10.1"
   },
   "devDependencies": {
     "@medusajs/icons": "2.22.7",
     "@medusajs/ui": "4.2.14",
     "@swc/core": "^1.7.28",
     "@types/node": "^20.12.11",
+    "@types/nodemailer": "^6.4.17",
     "@types/react": "^18.3.2",
     "@types/react-dom": "^18.2.25",
     "prop-types": "^15.8.1",

@@ -14,6 +14,8 @@ const Certificate = model.define("coa_certificate", {
   purity: model.text().nullable(), // e.g. "99.87" (percent); null until the lab returns
   method: model.text().default("RP-HPLC / MS"),
   lab: model.text().default("Independent laboratory"),
+  identity: model.text().default("Confirmed"),
+  specification: model.text().default("≥ 99.0 %"),
   issued_at: model.dateTime().nullable(),
   document_url: model.text().nullable(),
   status: model.enum(["pending", "released", "withdrawn"]).default("released"),

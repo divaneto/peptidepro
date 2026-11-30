@@ -1,66 +1,73 @@
 # HPL Peptides — hplpeptides.ie
 
-Storefront for **HPL Peptides**, an Irish research-peptide shop. Static HTML/CSS/JS with a Stripe card checkout and two Vercel serverless functions.
+Source code for the HPL Peptides online shop.
 
-- Prices in **euro, VAT-inclusive** (Irish standard rate 23%)
-- Ships to **Ireland and EU member states**; Ireland/EU flat shipping with free-shipping thresholds
-- **Server-side pricing**: the payment API re-prices every order from the catalogue, so a tampered cart can't change what is charged
-- Pages: shop, quality & testing, shipping & returns, FAQ, contact, checkout, order confirmation
+| Part | Technology | Folder |
+|---|---|---|
+| Storefront | Next.js 16 (React 19) | [`storefront/`](storefront) |
+| Commerce engine + admin dashboard | Medusa 2 (open source) | [`backend/`](backend) |
+| Database | PostgreSQL 16 | Docker volume |
+| Cache / jobs | Redis 7 | Docker volume |
+| Hosting | Ubuntu 24.04 LTS VPS (EU), Docker Compose | [`deploy/`](deploy) |
+| Security / DNS | Cloudflare (Tunnel, WAF, Access) | [`deploy/README.md`](deploy/README.md) |
+| Backups | Nightly encrypted `pg_dump` → off-site via rclone | [`deploy/backup.sh`](deploy/backup.sh) |
 
-## Project structure
+The design copies the existing hplpeptides.ie (colours, Inter/IBM Plex Mono, layout).
+Its legal pages and Learn articles were imported into `storefront/content/`.
 
+## What's included
+
+- **Shop**: catalogue with category filters, search and sorting; product pages with
+  strength options; basket; guest checkout; order confirmation.
+- **Researcher verification** on entry (21+, research use only), and again at checkout.
+  The backend **refuses to create an order** without that declaration, and stores it
+  on the order (shown in the admin).
+- **COA library**: certificates of analysis by lot number. Lookups are forgiving
+  (`rt202602` finds `RT/202602`), pending lots stay hidden, and withdrawn lots are shown as withdrawn.
+  Managed from **COA library** in the admin sidebar.
+- **Payments**: Stripe (card, Apple Pay, Google Pay) when configured, plus bank transfer.
+- **Pricing**: EUR, VAT-inclusive, with destination VAT rates for all EU countries (OSS).
+- **Delivery**: Ireland tracked €6.50 (free over €150), Ireland express €12,
+  EU tracked €14.50 (free over €300). These can be changed in the admin.
+- **Admin dashboard** (Medusa Admin at `/app`): products, stock, orders, refunds,
+  customers, promotions, price lists, tax regions, users.
+
+## Run it on your computer
+
+Needs Node 20+, PostgreSQL and Redis.
+
+```bash
+# backend
+cd backend
+cp .env.template .env           # set DATABASE_URL
+npm install
+npx medusa db:migrate
+npm run seed                    # prints the publishable API key
+npx medusa user -e you@example.com -p secret
+npm run dev                     # http://localhost:9000/app
+
+# storefront (second terminal)
+cd storefront
+cp .env.template .env           # paste MEDUSA_PUBLISHABLE_KEY
+npm install
+npm run dev                     # http://localhost:8000
 ```
-catalog.js                    # ← products, prices, shipping, contact email (single source of truth)
-index.html                    # Shop + info sections
-checkout.html                 # Checkout (Stripe Card Element)
-success.html                  # Order confirmation
-api/create-payment-intent.js  # POST: prices cart server-side, creates a EUR PaymentIntent
-api/config.js                 # GET: returns the Stripe publishable key from env
-vercel.json                   # Headers, redirects, function config
-```
 
-## Editing products, prices and shipping
+## Deploy
 
-Everything lives in `catalog.js`:
+See **[deploy/README.md](deploy/README.md)**.
 
-- `PRODUCTS` — each product's `price` is in **cents, incl. VAT** (`8900` = €89.00)
-- `SHOP.shipping` — `IE` and `EU` flat rates and `freeOver` thresholds (cents)
-- `SHOP.countries` — countries offered at checkout
-- `SHOP.email` — contact address shown on the site (**set the real one before launch**)
+## Before go-live checklist
 
-Both the browser and the API read this file, so a change here updates the shop and the amount charged.
+- [ ] Confirm with the hosting provider **and** Stripe that they accept this product range
+- [ ] Check the VAT rates in `backend/src/scripts/data/catalogue.ts` (or Admin → Tax Regions) with your accountant
+- [ ] Confirm the delivery prices (the old site's shipping page showed none)
+- [ ] Upload product photos and COA PDFs in the admin
+- [ ] Review the imported legal pages (`storefront/content/legal.json`): the privacy and cookie pages mention CookieYes, which this build does not use
+- [ ] Fill in bank details in `deploy/.env`
+- [ ] Set up and test off-site backups
 
-## Setup
+## Legal
 
-1. `npm install`
-2. Get keys from the [Stripe dashboard](https://dashboard.stripe.com/apikeys) and set them as environment variables (locally in `.env.local`, on Vercel under **Settings → Environment Variables**):
-   ```
-   STRIPE_PUBLIC_KEY=pk_live_...   # or pk_test_...
-   STRIPE_SECRET_KEY=sk_live_...   # or sk_test_...
-   ```
-3. Run locally with the API: `npm run dev` (uses `vercel dev`). `npm run dev:static` serves the pages only (checkout payments won't work without the API).
-
-Test card: `4242 4242 4242 4242`, any future expiry, any CVC. `4000 0025 0000 3155` triggers 3-D Secure.
-
-## Deploying to hplpeptides.ie
-
-1. Import the GitHub repo into Vercel and add the two Stripe env vars.
-2. In Vercel → **Settings → Domains**, add `hplpeptides.ie` and `www.hplpeptides.ie`.
-3. At your `.ie` registrar, point DNS at Vercel as instructed there (an `A` record for the apex and a `CNAME` for `www`).
-4. In Stripe, switch to live keys once the account is activated.
-
-## Before going live — checklist
-
-- [ ] Real contact email in `catalog.js`, and a registered business name/address in the footer (required for EU distance selling)
-- [ ] Terms of sale, privacy policy (GDPR) and cookie notice pages
-- [ ] Stripe webhook (`payment_intent.succeeded`) to record orders and send confirmations — currently orders are only visible in the Stripe dashboard
-- [ ] Confirm with Stripe that your product range is permitted on your account (see below)
-- [ ] Confirm the regulatory status of each product in Ireland with the HPRA / a solicitor
-
-## Regulatory note
-
-Several listed compounds (e.g. semaglutide, tirzepatide, bremelanotide) are authorised medicines in the EU and prescription-only in Ireland, and the HPRA has issued warnings about unauthorised products such as Melanotan II. "Research use only" labelling does not by itself make supply lawful, and payment processors (including Stripe) restrict sales of unapproved drugs and pseudo-pharmaceuticals. Get this checked before taking live payments.
-
-## Disclaimer
-
-All products are sold for *in vitro* laboratory research use only. Not for human or veterinary use.
+All products are sold strictly for in-vitro laboratory research use only. They are not medicines,
+not dietary supplements, and not for human or veterinary use.

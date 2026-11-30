@@ -1,0 +1,94 @@
+# HPL Peptides production stack.
+#   cd deploy && cp .env.example .env   # fill it in
+#   docker compose up -d --build
+#
+# Nothing listens on the public internet: Cloudflare Tunnel (cloudflared)
+# makes an outbound connection to Cloudflare, which serves hplpeptides.ie.
+
+name: hpl
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hpl
+      POSTGRES_USER: hpl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hpl -d hpl"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      # Private Docker network: no TLS needed (Medusa otherwise insists on SSL for non-localhost databases).
+      DATABASE_URL: postgres://hpl:${POSTGRES_PASSWORD}@postgres:5432/hpl?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      COOKIE_SECRET: ${COOKIE_SECRET:?set COOKIE_SECRET}
+      STORE_CORS: https://${SHOP_DOMAIN}
+      ADMIN_CORS: https://${ADMIN_DOMAIN}
+      AUTH_CORS: https://${ADMIN_DOMAIN},https://${SHOP_DOMAIN}
+      MEDUSA_BACKEND_URL: https://${ADMIN_DOMAIN}
+      STRIPE_API_KEY: ${STRIPE_API_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    volumes:
+      - uploads:/app/static
+    # Only reachable from the other containers and from the VPS itself (for SSH tunnelling).
+    ports:
+      - "127.0.0.1:9000:9000"
+
+  storefront:
+    build: ../storefront
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      MEDUSA_BACKEND_URL: http://backend:9000
+      MEDUSA_PUBLISHABLE_KEY: ${MEDUSA_PUBLISHABLE_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      SITE_URL: https://${SHOP_DOMAIN}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-lab@hplpeptides.ie}
+      COMPANY_NAME: ${COMPANY_NAME:-HIM CONSULTING BG EOOD}
+      COMPANY_ID: ${COMPANY_ID:-UIC 207598214}
+      BANK_ACCOUNT_NAME: ${BANK_ACCOUNT_NAME:-}
+      BANK_IBAN: ${BANK_IBAN:-}
+      BANK_BIC: ${BANK_BIC:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.0
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - storefront
+      - backend
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:

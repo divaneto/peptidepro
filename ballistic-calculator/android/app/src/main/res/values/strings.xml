@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Fieldline</string>
+    <string name="title_activity_main">Fieldline</string>
+    <string name="package_name">com.fieldline.ballistics</string>
+    <string name="custom_url_scheme">com.fieldline.ballistics</string>
+</resources>

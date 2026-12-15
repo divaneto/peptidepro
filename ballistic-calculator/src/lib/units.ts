@@ -1,0 +1,72 @@
+import type { UnitSystem } from '@/types/ballistics'
+
+export const units = {
+  range: (system: UnitSystem) => system === 'imperial' ? 'yd' : 'm',
+  drop: (system: UnitSystem) => system === 'imperial' ? 'in' : 'cm',
+  smallDistance: (system: UnitSystem) => system === 'imperial' ? 'in' : 'cm',
+  diameter: (system: UnitSystem) => system === 'imperial' ? 'in' : 'mm',
+  velocity: (system: UnitSystem) => system === 'imperial' ? 'fps' : 'm/s',
+  wind: (system: UnitSystem) => system === 'imperial' ? 'mph' : 'km/h',
+  temperature: (system: UnitSystem) => system === 'imperial' ? '°F' : '°C',
+  pressure: (system: UnitSystem) => system === 'imperial' ? 'inHg' : 'hPa',
+  altitude: (system: UnitSystem) => system === 'imperial' ? 'ft' : 'm',
+  energy: (system: UnitSystem) => system === 'imperial' ? 'ft·lb' : 'J',
+  weight: (system: UnitSystem) => system === 'imperial' ? 'gr' : 'g',
+}
+
+export const conversion = {
+  range: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 0.9144,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 0.9144,
+  },
+  drop: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 2.54,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 2.54,
+  },
+  diameter: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 25.4,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 25.4,
+  },
+  velocity: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 0.3048,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 0.3048,
+  },
+  wind: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 1.609344,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 1.609344,
+  },
+  temperature: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 1.8 + 32,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : (value - 32) / 1.8,
+  },
+  pressure: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 33.8638867,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 33.8638867,
+  },
+  altitude: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 0.3048,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 0.3048,
+  },
+  weight: {
+    from: (value: number, system: UnitSystem) => system === 'imperial' ? value : value / 15.4323584,
+    to: (value: number, system: UnitSystem) => system === 'imperial' ? value : value * 15.4323584,
+  },
+}
+
+export function displayEnergy(valueFtLb: number, system: UnitSystem) {
+  return system === 'imperial' ? valueFtLb : valueFtLb * 1.355817948
+}
+
+export function formatNumber(value: number, decimals = 1) {
+  if (!Number.isFinite(value)) return '—'
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value)
+}
+
+export function formatSigned(value: number, decimals = 1) {
+  if (!Number.isFinite(value)) return '—'
+  const formatted = formatNumber(Math.abs(value), decimals)
+  return `${value >= 0 ? '+' : '−'}${formatted}`
+}

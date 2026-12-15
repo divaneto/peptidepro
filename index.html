@@ -509,6 +509,12 @@
 
         <!-- ============ DOSES ============ -->
         <section class="screen" id="screen-doses" data-title="Doses">
+            <div class="card hidden" id="remindCard">
+                <h2>Dose reminders</h2>
+                <div class="sub">A notification at each dose time of the open protocol, for the next 60 doses. Doses you log are skipped.</div>
+                <label class="toggle">Remind me <span class="switch"><input type="checkbox" id="remindOn"><i></i></span></label>
+                <div class="muted" id="remindStatus" style="margin-top:6px"></div>
+            </div>
             <div class="card next-card">
                 <div class="next-top">
                     <div>
@@ -548,6 +554,7 @@
                 </div>
                 <div class="dose-list" id="doseList"></div>
             </div>
+
         </section>
 
         <!-- ============ PROTOCOLS ============ -->
@@ -575,7 +582,7 @@
                     <b>Android:</b> Chrome menu ⋮ → <i>Install app</i> (or <i>Add to Home screen</i>).
                 </div>
             </div>
-            <p class="ruo"><strong>For research use only.</strong> Not medical advice.</p>
+            <p class="ruo"><strong>For research use only.</strong> Not medical advice. · <a href="privacy.html" style="color:inherit">Privacy</a></p>
         </section>
     </main>
 
@@ -607,6 +614,9 @@
 <script>
 (function () {
     'use strict';
+    // Running inside the App Store / Google Play app (Capacitor)?
+    const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const NP = NATIVE ? window.Capacitor.Plugins : {};
 
     // ---------- Data ----------
     // Common vial sizes; "Custom" lets the user type any amount.
@@ -964,6 +974,7 @@
         const p = readProtocol();
         schedule = generate(p, r);
         renderProtocol(p, r);
+        queueReminders();
     }
 
     function renderProtocol(p, r) {
@@ -1115,6 +1126,7 @@
             if (item) { item.log = state.log; saveAll(list); }
         }
         saveDraft();
+        queueReminders();
     }
 
     function applyProtocol(p) {
@@ -1175,6 +1187,15 @@
 
     // ---------- Export ----------
     async function shareOrDownload(name, content, type) {
+        if (NATIVE) {
+            try {
+                const { uri } = await NP.Filesystem.writeFile({ path: name, data: content, directory: 'CACHE', encoding: 'utf8' });
+                await NP.Share.share({ title: name, files: [uri] });
+            } catch (e) {
+                if (!/cancel/i.test(e && e.message || '')) toast('Could not share the file.');
+            }
+            return;
+        }
         const file = new File([content], name, { type });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -1309,6 +1330,7 @@
             b.setAttribute('aria-checked', on);
         });
         drawSyringe(calc().valid ? calc().units : 0);
+        if (NATIVE && NP.SystemBars) NP.SystemBars.setStyle({ style: light ? 'LIGHT' : 'DARK' }).catch(() => {});
     }
     function setTheme(pref) {
         try { localStorage.setItem(THEME_KEY, pref); } catch (e) { /* ignore */ }
@@ -1321,10 +1343,78 @@
         if (systemLight.addEventListener) systemLight.addEventListener('change', onSys); else systemLight.addListener(onSys);
     }
 
+    // ---------- Native app (App Store / Google Play build) ----------
+    // The same page runs inside the Capacitor app. Native plugins are reached through window.Capacitor.Plugins;
+    // on the website NATIVE is false and none of this runs. NATIVE and NP are defined at the top of the script.
+    const REMIND_KEY = 'hpl_reminders';
+    const REMIND_MAX = 60; // iOS keeps at most 64 pending notifications per app
+    function remindOn() { try { return localStorage.getItem(REMIND_KEY) === 'on'; } catch (e) { return false; } }
+    let remindTimer = null;
+    function queueReminders() {
+        if (!NATIVE) return;
+        clearTimeout(remindTimer);
+        remindTimer = setTimeout(() => syncReminders(false), 800);
+    }
+    async function syncReminders(interactive) {
+        const LN = NP.LocalNotifications;
+        if (!LN) return;
+        try {
+            await LN.cancelAll();
+            if (!remindOn()) { $('remindStatus').textContent = 'Off'; return; }
+            let perm = await LN.checkPermissions();
+            if (perm.display !== 'granted' && interactive) perm = await LN.requestPermissions();
+            if (perm.display !== 'granted') {
+                $('remindStatus').textContent = 'Notifications are turned off for this app in your phone settings.';
+                return;
+            }
+            let exact = true;
+            if (!interactive && LN.checkExactNotificationSetting) {
+                try { exact = (await LN.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (e) { /* iOS */ }
+            }
+            const p = readProtocol();
+            const title = p.name || (PRODUCTS.find(x => x.id === p.peptide) || {}).name || 'Peptide protocol';
+            const now = Date.now();
+            const due = schedule.map((d, i) => {
+                const [hh, mm] = d.time.split(':').map(Number);
+                const at = new Date(d.date); at.setHours(hh, mm, 0, 0);
+                return { d, i, at };
+            }).filter(x => x.at.getTime() > now + 30000 && !state.log[x.d.key]).slice(0, REMIND_MAX);
+            if (due.length) {
+                await LN.schedule({
+                    notifications: due.map(({ d, i, at }) => ({
+                        id: i + 1,
+                        title: `${title}: ${round(d.units, 1)} units`,
+                        body: `Dose ${i + 1} of ${schedule.length} · ${fmtAmount(d.doseMcg)} · Vial ${d.vialNo}` + (d.newVial ? ' · reconstitute a new vial' : ''),
+                        schedule: { at, allowWhileIdle: true },
+                        isExactNotification: exact
+                    }))
+                });
+            }
+            const last = due[due.length - 1];
+            $('remindStatus').textContent = due.length
+                ? `${due.length} reminder${due.length === 1 ? '' : 's'} set, up to ${fmtLong(last.at)}. Open the app to set more.`
+                : 'No upcoming doses to remind you about.';
+        } catch (e) {
+            $('remindStatus').textContent = 'Reminders could not be set.';
+        }
+    }
+    if (NATIVE) {
+        document.documentElement.classList.add('native');
+        $('remindCard').classList.remove('hidden');
+        $('remindOn').checked = remindOn();
+        $('remindOn').addEventListener('change', () => {
+            try { localStorage.setItem(REMIND_KEY, $('remindOn').checked ? 'on' : 'off'); } catch (e) { /* ignore */ }
+            syncReminders(true);
+        });
+        if (NP.SplashScreen) setTimeout(() => NP.SplashScreen.hide().catch(() => {}), 150);
+        // Top up the reminder window each time the app comes back to the foreground.
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) queueReminders(); });
+    }
+
     // ---------- Install (PWA) ----------
     let deferredPrompt = null;
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-    if (standalone) $('installCard').classList.add('hidden');
+    if (standalone || NATIVE) $('installCard').classList.add('hidden');
     window.addEventListener('beforeinstallprompt', e => {
         e.preventDefault();
         deferredPrompt = e;
@@ -1338,7 +1428,7 @@
         $('installBtn').classList.remove('show');
     });
     window.addEventListener('appinstalled', () => { $('installBtn').classList.remove('show'); $('installCard').classList.add('hidden'); });
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    if (!NATIVE && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
     }
 

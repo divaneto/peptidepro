@@ -53,15 +53,11 @@ function toRangeRow(point: TrajectoryData, cosIncline: number): RangeRow {
 }
 
 /**
- * Ranges are line-of-sight distances. js-ballistics measures trajectoryRange and
+ * Builds the shot and finds the zero once; the returned function then fires to
+ * any line-of-sight range. js-ballistics measures trajectoryRange and
  * trajectoryStep along the horizontal, so they are projected with cos(incline).
  */
-async function fireTrajectory(
-  profile: RifleProfile,
-  conditions: ShotConditions,
-  maxRangeYards: number,
-  stepYards: number,
-): Promise<RangeRow[]> {
+async function prepareShot(profile: RifleProfile, conditions: ShotConditions) {
   const cosIncline = Math.cos(conditions.inclineDeg * Math.PI / 180)
   const dragModel = new DragModel({
     bc: profile.bc,
@@ -89,13 +85,27 @@ async function fireTrajectory(
   await calculator.setWeaponZero(shot, UNew.Yard(profile.zeroRangeYards))
   shot.lookAngle = UNew.Degree(conditions.inclineDeg)
 
-  const result = await calculator.fire({
-    shot,
-    trajectoryRange: UNew.Yard(maxRangeYards * cosIncline),
-    trajectoryStep: UNew.Yard(stepYards * cosIncline),
-  })
+  return async (maxRangeYards: number, stepYards: number): Promise<RangeRow[]> => {
+    const result = await calculator.fire({
+      shot,
+      trajectoryRange: UNew.Yard(maxRangeYards * cosIncline),
+      trajectoryStep: UNew.Yard(stepYards * cosIncline),
+    })
+    return result.samples.map((point) => toRangeRow(point, cosIncline))
+  }
+}
 
-  return result.samples.map((point) => toRangeRow(point, cosIncline))
+/** One row at exactly this line-of-sight range. */
+async function fireAt(fire: (max: number, step: number) => Promise<RangeRow[]>, rangeYards: number) {
+  const row = (await fire(rangeYards, rangeYards)).at(-1)
+  if (!row) throw new Error('The solver did not return a target solution.')
+  // Report the exact distance that was asked for (avoids 114.9999 m style rounding).
+  return { ...row, rangeYards }
+}
+
+export function customDistances(card: RangeCardSettings) {
+  return [...new Set(card.customYards.filter(Number.isFinite).map((value) => Number(value.toFixed(6))))]
+    .sort((a, b) => a - b)
 }
 
 export async function calculateBallistics(
@@ -103,21 +113,19 @@ export async function calculateBallistics(
   conditions: ShotConditions,
   card: RangeCardSettings,
 ) {
-  const targetRows = await fireTrajectory(
-    profile,
-    conditions,
-    conditions.targetRangeYards,
-    conditions.targetRangeYards,
-  )
-  const solution = targetRows[targetRows.length - 1]
-  if (!solution) throw new Error('The solver did not return a target solution.')
+  const fire = await prepareShot(profile, conditions)
+  const solution = await fireAt(fire, conditions.targetRangeYards)
 
-  const rows = await fireTrajectory(profile, conditions, card.maxYards, card.stepYards)
-  return {
-    solution,
-    rows: rows.filter((row) => row.rangeYards >= card.startYards - 0.001),
-    calculatedAt: new Date(),
+  let rows: RangeRow[]
+  if (card.mode === 'custom') {
+    rows = []
+    for (const distance of customDistances(card)) rows.push(await fireAt(fire, distance))
+  } else {
+    rows = (await fire(card.maxYards, card.stepYards))
+      .filter((row) => row.rangeYards >= card.startYards - 0.001)
   }
+
+  return { solution, rows, calculatedAt: new Date() }
 }
 
 function isFiniteNumber(value: number) {
@@ -152,6 +160,15 @@ export function validateBallistics(
   if (!inRange(conditions.pressureInHg, 15, 32)) errors.push('Station pressure is outside the supported range.')
   if (!inRange(conditions.humidityPercent, 0, 100)) errors.push('Humidity must be between 0% and 100%.')
   if (!inRange(conditions.altitudeFt, -1000, 20000)) errors.push('Altitude is outside the supported range.')
+  if (card.mode === 'custom') {
+    const distances = customDistances(card)
+    if (distances.length === 0) errors.push('Add at least one range-card distance.')
+    if (distances.length > 100) errors.push('Range card is limited to 100 distances.')
+    if (distances.some((value) => !inRange(value, 1, 3000))) {
+      errors.push('Range-card distances must be between 1 and 3,000 yards (2,743 m).')
+    }
+    return errors
+  }
   if (!inRange(card.startYards, 0, 3000)) errors.push('Range-card start must be between 0 and 3,000 yards.')
   if (!inRange(card.maxYards, 10, 3000)) errors.push('Range-card end must be between 10 and 3,000 yards.')
   if (!inRange(card.stepYards, 1, 1000)) errors.push('Range-card step must be between 1 and 1,000 yards.')

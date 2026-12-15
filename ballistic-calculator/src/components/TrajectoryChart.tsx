@@ -14,14 +14,16 @@ import type { RangeRow, UnitSystem } from '@/types/ballistics'
 interface TrajectoryChartProps {
   rows: RangeRow[]
   unitSystem: UnitSystem
+  /** Unit system for the range axis; defaults to unitSystem. */
+  rangeSystem?: UnitSystem
 }
 
-export function TrajectoryChart({ rows, unitSystem }: TrajectoryChartProps) {
+export function TrajectoryChart({ rows, unitSystem, rangeSystem = unitSystem }: TrajectoryChartProps) {
   const data = rows.map((row) => ({
-    range: Number(conversion.range.from(row.rangeYards, unitSystem).toFixed(1)),
+    range: Number(conversion.range.from(row.rangeYards, rangeSystem).toFixed(1)),
     drop: Number(conversion.drop.from(row.dropInches, unitSystem).toFixed(2)),
   }))
-  const rangeUnit = units.range(unitSystem)
+  const rangeUnit = units.range(rangeSystem)
   const dropUnit = units.drop(unitSystem)
 
   return (

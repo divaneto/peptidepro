@@ -1,4 +1,6 @@
 export type UnitSystem = 'imperial' | 'metric'
+export type RangeUnit = 'yd' | 'm'
+export type RangeCardMode = 'step' | 'custom'
 export type OutputUnit = 'MIL' | 'MOA'
 export type DragModelName = 'G1' | 'G7'
 export type AppTab = 'solve' | 'target' | 'card' | 'profiles'
@@ -28,9 +30,12 @@ export interface ShotConditions {
 }
 
 export interface RangeCardSettings {
+  /** 'step': evenly spaced rows. 'custom': exactly the distances in customYards. */
+  mode: RangeCardMode
   startYards: number
   maxYards: number
   stepYards: number
+  customYards: number[]
 }
 
 export interface AppSettings {
@@ -38,6 +43,12 @@ export interface AppSettings {
   outputUnit: OutputUnit
   targetType: TargetType
   scopeId: string
+  /**
+   * Unit for every range/distance input (target, zero, range card). Independent of
+   * unitSystem so a shooter can use imperial for everything else and still type the
+   * exact metres from a metric rangefinder. Undefined = follow unitSystem.
+   */
+  rangeUnit?: RangeUnit
 }
 
 export interface RangeRow {
@@ -97,9 +108,11 @@ export const DEFAULT_CONDITIONS: ShotConditions = {
 }
 
 export const DEFAULT_CARD: RangeCardSettings = {
+  mode: 'step',
   startYards: 100,
   maxYards: 1000,
   stepYards: 100,
+  customYards: [],
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

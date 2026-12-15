@@ -17,6 +17,8 @@ interface TargetViewProps {
   row: RangeRow
   targetType: TargetType
   unitSystem: UnitSystem
+  /** Unit system for range labels; defaults to unitSystem. */
+  rangeSystem?: UnitSystem
   scope: ScopeOption
 }
 
@@ -69,7 +71,7 @@ function TargetShape({ targetType }: { targetType: TargetType }) {
   )
 }
 
-export function TargetView({ row, targetType, unitSystem, scope }: TargetViewProps) {
+export function TargetView({ row, targetType, unitSystem, rangeSystem = unitSystem, scope }: TargetViewProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('scope')
   const clipId = `scope-${useId().replaceAll(':', '')}`
   const target = TARGET_SPECS[targetType]
@@ -112,7 +114,7 @@ export function TargetView({ row, targetType, unitSystem, scope }: TargetViewPro
   const indicatorY = Math.max(28, Math.min(372, aimPixelY))
   const indicatorAngle = Math.atan2(aimPixelY - 200, aimPixelX - 200) * 180 / Math.PI
   const sizeText = `${formatNumber(conversion.drop.from(target.width, unitSystem), 0)} × ${formatNumber(conversion.drop.from(target.height, unitSystem), 0)} ${dropUnit}`
-  const rangeText = `${formatNumber(conversion.range.from(row.rangeYards, unitSystem), 0)} ${units.range(unitSystem)}`
+  const rangeText = `${formatNumber(conversion.range.from(row.rangeYards, rangeSystem), 0)} ${units.range(rangeSystem)}`
 
   return (
     <div className="target-visual-view">

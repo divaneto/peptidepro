@@ -1,4 +1,17 @@
-import type { UnitSystem } from '@/types/ballistics'
+import type { AppSettings, RangeUnit, UnitSystem } from '@/types/ballistics'
+
+/** The unit system used for range/distance values only (yd ↔ imperial, m ↔ metric). */
+export function rangeSystemOf(settings: Pick<AppSettings, 'unitSystem' | 'rangeUnit'>): UnitSystem {
+  const unit: RangeUnit = settings.rangeUnit ?? (settings.unitSystem === 'metric' ? 'm' : 'yd')
+  return unit === 'm' ? 'metric' : 'imperial'
+}
+
+/** Parse "110, 115 347;600" into numbers. Returns null if any entry is not a number. */
+export function parseDistanceList(text: string): number[] | null {
+  const parts = text.split(/[\s,;]+/).filter(Boolean)
+  const values = parts.map((part) => Number(part.replace(/[^0-9.+-]/g, '')))
+  return values.every((value) => Number.isFinite(value)) ? values : null
+}
 
 export const units = {
   range: (system: UnitSystem) => system === 'imperial' ? 'yd' : 'm',

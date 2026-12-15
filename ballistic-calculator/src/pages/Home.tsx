@@ -23,9 +23,9 @@ import { NumberField, SectionHeader, SegmentControl, SelectField, TextField } fr
 import { TrajectoryChart } from '@/components/TrajectoryChart'
 import { WindDial } from '@/components/WindDial'
 import { TargetView } from '@/components/TargetView'
-import { calculateBallistics, MAX_INCLINE_DEG, validateBallistics } from '@/lib/ballistics'
+import { calculateBallistics, customDistances, MAX_INCLINE_DEG, validateBallistics } from '@/lib/ballistics'
 import { getScope, SCOPE_OPTIONS } from '@/lib/scopes'
-import { conversion, displayEnergy, formatNumber, formatSigned, units } from '@/lib/units'
+import { conversion, displayEnergy, formatNumber, formatSigned, parseDistanceList, rangeSystemOf, units } from '@/lib/units'
 import { useStoredState } from '@/hooks/use-stored-state'
 import {
   DEFAULT_CARD,
@@ -38,6 +38,7 @@ import type {
   AppTab,
   CalculationResult,
   RangeCardSettings,
+  RangeUnit,
   RifleProfile,
   ShotConditions,
 } from '@/types/ballistics'
@@ -97,6 +98,8 @@ export default function Home() {
     ?? profiles[0]
     ?? DEFAULT_PROFILES[0]!
   const { unitSystem, outputUnit } = settings
+  const rangeSystem = rangeSystemOf(settings)
+  const rangeUnit: RangeUnit = rangeSystem === 'metric' ? 'm' : 'yd'
   const activeScope = getScope(settings.scopeId)
   const inputKey = useMemo(
     () => JSON.stringify([activeProfile, conditions, card]),
@@ -167,24 +170,65 @@ export default function Home() {
     )))
   }
 
-  // Values are stored in yards. When switching systems, snap range inputs to
-  // round numbers in the new system so a metric card reads 100 m, 200 m, … and
-  // not 91.4 m, 182.9 m, …
-  const changeUnitSystem = (next: AppSettings['unitSystem']) => {
-    if (next === unitSystem) return
-    const snap = (yards: number, step: number, min: number) => {
-      if (!Number.isFinite(yards)) return yards
-      const shown = conversion.range.from(yards, next)
-      return conversion.range.to(Math.max(min, Math.round(shown / step) * step), next)
-    }
-    setCard((current) => ({
-      startYards: snap(current.startYards, 50, 0),
-      maxYards: snap(current.maxYards, 50, 50),
-      stepYards: snap(current.stepYards, 25, 25),
-    }))
-    setConditions((current) => ({ ...current, targetRangeYards: snap(current.targetRangeYards, 5, 10) }))
-    setSettings((current) => ({ ...current, unitSystem: next }))
+  // Ranges are stored in yards at full precision, so an exact entry such as
+  // 115 m is kept exactly and shows as 115 m again. Only a step-mode range card
+  // whose values are all round (e.g. the 100/1000/100 yd default) is re-laid-out
+  // in round numbers of the new unit; anything the shooter typed is left alone.
+  const changeRangeUnit = (next: RangeUnit) => {
+    setSettings((current) => ({ ...current, rangeUnit: next }))
+    if (next === rangeUnit) return
+    const nextSystem = next === 'm' ? 'metric' : 'imperial'
+    setCard((current) => {
+      if (current.mode !== 'step') return current
+      const shown = [current.startYards, current.maxYards, current.stepYards]
+        .map((value) => conversion.range.from(value, rangeSystem))
+      const isRoundLayout = shown.every((value) => Math.abs(value / 25 - Math.round(value / 25)) < 1e-6)
+      if (!isRoundLayout) return current
+      const snap = (yards: number, step: number, min: number) => conversion.range.to(
+        Math.max(min, Math.round(conversion.range.from(yards, nextSystem) / step) * step),
+        nextSystem,
+      )
+      return {
+        ...current,
+        startYards: snap(current.startYards, 50, 0),
+        maxYards: snap(current.maxYards, 50, 50),
+        stepYards: snap(current.stepYards, 25, 25),
+      }
+    })
   }
+
+  // IMP/MET also moves the range unit along with it; the range unit can then be
+  // overridden on its own with the yd/m switch next to the range fields.
+  const changeUnitSystem = (next: AppSettings['unitSystem']) => {
+    setSettings((current) => ({ ...current, unitSystem: next }))
+    changeRangeUnit(next === 'metric' ? 'm' : 'yd')
+  }
+
+  const [customText, setCustomText] = useState('')
+  const [customTextUnit, setCustomTextUnit] = useState<RangeUnit | null>(null)
+  // Re-render the typed list in the current range unit when it changes (or on first load).
+  if (customTextUnit !== rangeUnit) {
+    setCustomTextUnit(rangeUnit)
+    setCustomText(customDistances(card)
+      .map((yards) => Number(conversion.range.from(yards, rangeSystem).toFixed(1)))
+      .join(', '))
+  }
+  const customParseError = card.mode === 'custom' && parseDistanceList(customText) === null
+  const updateCustomText = (text: string) => {
+    setCustomText(text)
+    const values = parseDistanceList(text)
+    if (values) updateCard('customYards', values.map((value) => conversion.range.to(value, rangeSystem)))
+  }
+
+  const rangeUnitControl = (
+    <SegmentControl
+      label="Range unit"
+      value={rangeUnit}
+      compact
+      options={[{ value: 'yd', label: 'yd' }, { value: 'm', label: 'm' }]}
+      onChange={changeRangeUnit}
+    />
+  )
 
   const createProfile = () => {
     const profile: RifleProfile = {
@@ -225,8 +269,8 @@ export default function Home() {
     if (!result) return ''
     const elevation = outputUnit === 'MIL' ? result.solution.elevationMil : result.solution.elevationMoa
     const windage = outputUnit === 'MIL' ? result.solution.windageMil : result.solution.windageMoa
-    return `${activeProfile.name}\nTarget ${formatNumber(conversion.range.from(conditions.targetRangeYards, unitSystem), 0)} ${units.range(unitSystem)}\nElevation ${formatSigned(elevation, 2)} ${outputUnit} ${elevation >= 0 ? 'UP' : 'DOWN'}\nWindage ${formatSigned(windage, 2)} ${outputUnit} ${windage >= 0 ? 'RIGHT' : 'LEFT'}`
-  }, [result, outputUnit, activeProfile.name, conditions.targetRangeYards, unitSystem])
+    return `${activeProfile.name}\nTarget ${formatNumber(conversion.range.from(conditions.targetRangeYards, rangeSystem), 0)} ${units.range(rangeSystem)}\nElevation ${formatSigned(elevation, 2)} ${outputUnit} ${elevation >= 0 ? 'UP' : 'DOWN'}\nWindage ${formatSigned(windage, 2)} ${outputUnit} ${windage >= 0 ? 'RIGHT' : 'LEFT'}`
+  }, [result, outputUnit, activeProfile.name, conditions.targetRangeYards, rangeSystem])
 
   const copySolution = async () => {
     try {
@@ -239,7 +283,7 @@ export default function Home() {
 
   const exportRangeCard = async () => {
     if (!result) return
-    const rangeUnit = units.range(unitSystem)
+    const rangeUnit = units.range(rangeSystem)
     const dropUnit = units.drop(unitSystem)
     const velocityUnit = units.velocity(unitSystem)
     const energyUnit = units.energy(unitSystem)
@@ -247,7 +291,7 @@ export default function Home() {
       ['# Profile', activeProfile.name],
       ['# Drag model', `${activeProfile.dragModel} BC ${activeProfile.bc}`],
       ['# Muzzle velocity', `${conversion.velocity.from(activeProfile.muzzleVelocityFps, unitSystem).toFixed(1)} ${velocityUnit}`],
-      ['# Zero', `${conversion.range.from(activeProfile.zeroRangeYards, unitSystem).toFixed(1)} ${rangeUnit}`],
+      ['# Zero', `${conversion.range.from(activeProfile.zeroRangeYards, rangeSystem).toFixed(1)} ${rangeUnit}`],
       ['# Wind', `${conversion.wind.from(conditions.windSpeedMph, unitSystem).toFixed(1)} ${units.wind(unitSystem)} from ${windName(conditions.windDirectionDeg).toLowerCase()} (${conditions.windDirectionDeg} degrees)`],
       ['# Incline', `${conditions.inclineDeg} degrees; ranges are line of sight`],
       ['# Atmosphere', `${conversion.temperature.from(conditions.temperatureF, unitSystem).toFixed(1)} ${units.temperature(unitSystem)}, ${conversion.pressure.from(conditions.pressureInHg, unitSystem).toFixed(2)} ${units.pressure(unitSystem)}, ${conditions.humidityPercent}% RH`],
@@ -264,7 +308,7 @@ export default function Home() {
       'Mach',
     ]
     const rows = result.rows.map((row) => [
-      conversion.range.from(row.rangeYards, unitSystem).toFixed(1),
+      conversion.range.from(row.rangeYards, rangeSystem).toFixed(1),
       (outputUnit === 'MIL' ? row.elevationMil : row.elevationMoa).toFixed(2),
       (outputUnit === 'MIL' ? row.windageMil : row.windageMoa).toFixed(2),
       conversion.drop.from(row.dropInches, unitSystem).toFixed(2),
@@ -365,17 +409,18 @@ export default function Home() {
           <div className="solve-layout">
             <div className="input-column order-2 lg:order-1">
               <section className="app-section" aria-labelledby="shot-heading">
-                <SectionHeader id="shot-heading" title="Shot" detail="Target, wind, and line-of-sight angle" />
+                <SectionHeader id="shot-heading" title="Shot" detail="Target, wind, and line-of-sight angle" action={rangeUnitControl} />
                 <div className="form-grid">
                   <NumberField
                     id="target-range"
                     label="Target range"
                     value={conditions.targetRangeYards}
-                    unit={units.range(unitSystem)}
-                    conversion={{ from: (value) => conversion.range.from(value, unitSystem), to: (value) => conversion.range.to(value, unitSystem) }}
+                    unit={units.range(rangeSystem)}
+                    conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
                     decimals={0}
-                    step={25}
+                    step={1}
                     min={10}
+                    hint="Exact rangefinder reading, any whole number"
                     onValueChange={(value) => updateCondition('targetRangeYards', value)}
                   />
                   <NumberField
@@ -524,7 +569,7 @@ export default function Home() {
                   <dl>
                     <div><dt>Muzzle</dt><dd>{formatNumber(conversion.velocity.from(activeProfile.muzzleVelocityFps, unitSystem), 0)} {units.velocity(unitSystem)}</dd></div>
                     <div><dt>Drag</dt><dd>{activeProfile.dragModel} · {formatNumber(activeProfile.bc, 3)}</dd></div>
-                    <div><dt>Zero</dt><dd>{formatNumber(conversion.range.from(activeProfile.zeroRangeYards, unitSystem), 0)} {units.range(unitSystem)}</dd></div>
+                    <div><dt>Zero</dt><dd>{formatNumber(conversion.range.from(activeProfile.zeroRangeYards, rangeSystem), 0)} {units.range(rangeSystem)}</dd></div>
                   </dl>
                 </div>
               </section>
@@ -544,7 +589,7 @@ export default function Home() {
                   {activeProfile.name}
                   <ChevronRight aria-hidden="true" />
                 </button>
-                <strong>{formatNumber(conversion.range.from(conditions.targetRangeYards, unitSystem), 0)} <small>{units.range(unitSystem)}</small></strong>
+                <strong>{formatNumber(conversion.range.from(conditions.targetRangeYards, rangeSystem), 0)} <small>{units.range(rangeSystem)}</small></strong>
               </div>
 
               {result ? (
@@ -601,7 +646,7 @@ export default function Home() {
                       <h3>Trajectory</h3>
                       <span>Drop relative to sight line</span>
                     </div>
-                    <TrajectoryChart rows={result.rows} unitSystem={unitSystem} />
+                    <TrajectoryChart rows={result.rows} unitSystem={unitSystem} rangeSystem={rangeSystem} />
                   </div>
                 </>
               ) : (
@@ -677,6 +722,7 @@ export default function Home() {
                 row={result.solution}
                 targetType={settings.targetType}
                 unitSystem={unitSystem}
+                rangeSystem={rangeSystem}
                 scope={activeScope}
               />
             ) : (
@@ -704,40 +750,72 @@ export default function Home() {
               )}
             />
 
+            <div className="range-mode-bar">
+              <SegmentControl
+                label="Range-card rows"
+                value={card.mode}
+                options={[{ value: 'step', label: 'Even steps' }, { value: 'custom', label: 'My distances' }]}
+                onChange={(value) => updateCard('mode', value)}
+              />
+              {rangeUnitControl}
+            </div>
             <div className="range-settings">
-              <NumberField
-                id="card-start"
-                label="Start"
-                value={card.startYards}
-                unit={units.range(unitSystem)}
-                conversion={{ from: (value) => conversion.range.from(value, unitSystem), to: (value) => conversion.range.to(value, unitSystem) }}
-                decimals={0}
-                step={100}
-                min={0}
-                onValueChange={(value) => updateCard('startYards', value)}
-              />
-              <NumberField
-                id="card-end"
-                label="End"
-                value={card.maxYards}
-                unit={units.range(unitSystem)}
-                conversion={{ from: (value) => conversion.range.from(value, unitSystem), to: (value) => conversion.range.to(value, unitSystem) }}
-                decimals={0}
-                step={100}
-                min={10}
-                onValueChange={(value) => updateCard('maxYards', value)}
-              />
-              <NumberField
-                id="card-step"
-                label="Step"
-                value={card.stepYards}
-                unit={units.range(unitSystem)}
-                conversion={{ from: (value) => conversion.range.from(value, unitSystem), to: (value) => conversion.range.to(value, unitSystem) }}
-                decimals={0}
-                step={25}
-                min={1}
-                onValueChange={(value) => updateCard('stepYards', value)}
-              />
+              {card.mode === 'custom' ? (
+                <div className="field-group range-custom-field">
+                  <label htmlFor="card-custom" className="field-label">Distances ({units.range(rangeSystem)})</label>
+                  <textarea
+                    id="card-custom"
+                    className="number-input range-custom-input"
+                    inputMode="decimal"
+                    rows={2}
+                    value={customText}
+                    placeholder="e.g. 110, 115, 236, 347, 512"
+                    aria-invalid={customParseError}
+                    onChange={(event) => updateCustomText(event.target.value)}
+                  />
+                  <p className="field-hint">
+                    {customParseError
+                      ? 'Use numbers only, separated by commas or spaces.'
+                      : `Any exact distances, in any order: ${customDistances(card).length} row${customDistances(card).length === 1 ? '' : 's'}.`}
+                  </p>
+                </div>
+              ) : (
+                <>
+                <NumberField
+                  id="card-start"
+                  label="Start"
+                  value={card.startYards}
+                  unit={units.range(rangeSystem)}
+                  conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
+                  decimals={0}
+                  step={1}
+                  min={0}
+                  onValueChange={(value) => updateCard('startYards', value)}
+                />
+                <NumberField
+                  id="card-end"
+                  label="End"
+                  value={card.maxYards}
+                  unit={units.range(rangeSystem)}
+                  conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
+                  decimals={0}
+                  step={1}
+                  min={10}
+                  onValueChange={(value) => updateCard('maxYards', value)}
+                />
+                <NumberField
+                  id="card-step"
+                  label="Step"
+                  value={card.stepYards}
+                  unit={units.range(rangeSystem)}
+                  conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
+                  decimals={0}
+                  step={1}
+                  min={1}
+                  onValueChange={(value) => updateCard('stepYards', value)}
+                />
+                </>
+              )}
               <div className="range-unit-control">
                 <span className="field-label">Correction</span>
                 <SegmentControl
@@ -766,7 +844,7 @@ export default function Home() {
                   <table className="range-table">
                     <thead>
                       <tr>
-                        <th scope="col">Range<br /><small>{units.range(unitSystem)}</small></th>
+                        <th scope="col">Range<br /><small>{units.range(rangeSystem)}</small></th>
                         <th scope="col">Elev.<br /><small>{outputUnit}</small></th>
                         <th scope="col">Wind<br /><small>{outputUnit}</small></th>
                         <th scope="col">Drop<br /><small>{units.drop(unitSystem)}</small></th>
@@ -778,7 +856,7 @@ export default function Home() {
                     <tbody>
                       {result.rows.map((row) => (
                         <tr key={row.rangeYards}>
-                          <th scope="row">{formatNumber(conversion.range.from(row.rangeYards, unitSystem), 0)}</th>
+                          <th scope="row">{formatNumber(conversion.range.from(row.rangeYards, rangeSystem), 0)}</th>
                           <td>{formatSigned(outputUnit === 'MIL' ? row.elevationMil : row.elevationMoa, 2)}</td>
                           <td>{formatSigned(outputUnit === 'MIL' ? row.windageMil : row.windageMoa, 2)}</td>
                           <td>{formatSigned(conversion.drop.from(row.dropInches, unitSystem), 1)}</td>
@@ -794,7 +872,7 @@ export default function Home() {
                   {result.rows.map((row) => (
                     <article key={row.rangeYards} className="range-mobile-row">
                       <header>
-                        <strong>{formatNumber(conversion.range.from(row.rangeYards, unitSystem), 0)} <small>{units.range(unitSystem)}</small></strong>
+                        <strong>{formatNumber(conversion.range.from(row.rangeYards, rangeSystem), 0)} <small>{units.range(rangeSystem)}</small></strong>
                         {(() => {
                           const rowElevation = outputUnit === 'MIL' ? row.elevationMil : row.elevationMoa
                           return <span>{formatNumber(Math.abs(rowElevation), 2)} {outputUnit} <small>{rowElevation >= 0 ? 'UP' : 'DOWN'}</small></span>
@@ -913,10 +991,10 @@ export default function Home() {
                   id="zero-range"
                   label="Zero range"
                   value={activeProfile.zeroRangeYards}
-                  unit={units.range(unitSystem)}
-                  conversion={{ from: (value) => conversion.range.from(value, unitSystem), to: (value) => conversion.range.to(value, unitSystem) }}
+                  unit={units.range(rangeSystem)}
+                  conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
                   decimals={0}
-                  step={25}
+                  step={1}
                   onValueChange={(value) => updateProfile({ zeroRangeYards: value })}
                 />
               </div>

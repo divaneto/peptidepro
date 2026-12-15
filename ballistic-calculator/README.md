@@ -59,4 +59,10 @@ Profiles, conditions, and settings persist in browser `localStorage`; they do no
 
 ## Model and limits
 
-The `js-ballistics` engine supplies a point-mass G1/G7 trajectory with zero finding, wind, incline, and atmosphere. Target and range-card distances are **line-of-sight** ranges (what a rangefinder reads); on an incline the solver works out the horizontal distance from them. Drop is measured perpendicular to the sight line. Wind direction is where the wind comes **from**, relative to the shooter: 0° = front (headwind), 90° = left, 180° = rear (tailwind), 270° = right. Incline is limited to ±60°. Spin drift, Coriolis, and custom drag curves are not enabled. Starter profiles are illustrative and must be replaced with the user's verified data. Confirm every solution through a safe zero and live-fire validation.
+The `js-ballistics` engine supplies a point-mass G1/G7 trajectory with zero finding, wind, incline, and atmosphere. Target and range-card distances are **line-of-sight** ranges (what a rangefinder reads); on an incline the solver works out the horizontal distance from them. Drop is measured perpendicular to the sight line. Wind direction is where the wind comes **from**, relative to the shooter: 0° = front (headwind), 90° = left, 180° = rear (tailwind), 270° = right. Incline is limited to ±60°.
+
+### Exact ranges
+
+- **Range unit is separate from IMP/MET.** Use the **yd / m** switch on the Shot section or the Range card. For example, keep imperial for velocity, wind and atmosphere and enter ranges in meters straight from a metric rangefinder. IMP/MET moves the range unit with it, and you can override it afterwards.
+- **Any whole number works** (110, 115, 347 …). The value is kept exactly, so 115 m still shows as 115 m after a reload.
+- **Range card → My distances:** type the exact distances you want rows for, separated by commas or spaces (up to 100). **Even steps** still gives a start/end/step table with any values you choose. Spin drift, Coriolis, and custom drag curves are not enabled. Starter profiles are illustrative and must be replaced with the user's verified data. Confirm every solution through a safe zero and live-fire validation.

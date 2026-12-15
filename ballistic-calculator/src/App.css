@@ -1803,3 +1803,39 @@ select.number-input {
 .scope-reticle-dm2 .reticle-number {
   font-size: 5.5px;
 }
+
+/* Range card: row mode + range unit */
+.range-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line-color);
+}
+
+.range-mode-bar + .range-settings {
+  border-top: 0;
+}
+
+.range-custom-field {
+  grid-column: 1 / -1;
+}
+
+.range-custom-input {
+  min-height: 64px;
+  resize: vertical;
+  line-height: 1.4;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.range-custom-input[aria-invalid='true'] {
+  border-color: var(--danger-color, #e5484d);
+}
+
+@media (min-width: 768px) {
+  .range-custom-field {
+    grid-column: 1 / 4;
+  }
+}

@@ -1,10 +1,11 @@
 // Offline support: precache the app shell, then serve from cache and refresh in the background.
-const CACHE = 'hpl-calc-v1';
+const CACHE = 'hpl-calc-v2';
 const ASSETS = [
   './',
   'index.html',
   'manifest.webmanifest',
   'img/logo-lockup-light.webp',
+  'img/logo-lockup.webp',
   'img/favicon.png',
   'img/apple-touch-icon.png',
   'img/icon-192.png',

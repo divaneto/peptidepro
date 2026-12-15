@@ -15,6 +15,8 @@ An installable mobile app (PWA) for peptide reconstitution maths and dated proto
 
 The HPL Peptides logo sits in the top-left corner of every screen.
 
+**Background:** dark (default), light, or follow the phone's own setting. Switch with the sun/moon button in the header or under *Protocols → Appearance*. The choice is saved on the device. Light mode uses the original navy logo; dark mode uses the white-outlined version.
+
 ## Files
 
 ```

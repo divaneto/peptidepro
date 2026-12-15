@@ -610,62 +610,133 @@
 
     // ---------- Data ----------
     // Common vial sizes; "Custom" lets the user type any amount.
-    // Peptide presets. hpl: true = in the HPL Peptides catalogue (hplpeptides.ie, Dec 2026), with its vial sizes.
-    // Other entries use commonly sold vial sizes. Every value stays editable: always check the vial label.
+    // Peptide presets for powder vials that are reconstituted with water. Sources, checked Dec 2026:
+    //  - hpl: true = in the HPL Peptides catalogue (hplpeptides.ie), with the vial sizes listed there.
+    //  - Every peptide in the compound menu of worldpeptideassociation.com, with the common vial sizes it lists
+    //    (merged with HPL sizes). Oral drugs, SARMs, solvents and premixed liquids from that menu are left out.
+    // Entries without sizes have no preset; the user types the vial amount. Every value stays editable.
     // Blends: the vial amount is the total of all peptides in the vial, so "amount per dose" is the blend total too.
-    const CATEGORIES = ['GLP-1 & metabolic', 'Healing & repair', 'Growth hormone axis', 'Melanocortin & reproductive', 'Cognitive & sleep', 'Longevity & mitochondrial', 'Immune & antimicrobial', 'Blends'];
+    const CATEGORIES = ['GLP-1 & metabolic', 'Healing & repair', 'Growth hormone axis', 'Muscle & growth factors', 'Melanocortin & reproductive', 'Cognitive & sleep', 'Longevity & mitochondrial', 'Immune & antimicrobial', 'Bioregulators', 'Skin & cosmetic', 'Other research peptides', 'Blends'];
     const PRODUCTS = [
         { id: 'custom', name: 'Custom / other', sizes: [] },
         // GLP-1 & metabolic
-        { id: 'retatrutide', cat: 0, name: 'Retatrutide (R3TA)', sizes: [10, 20, 30, 60], hpl: true },
-        { id: 'semaglutide', cat: 0, name: 'Semaglutide', sizes: [2, 3, 5, 10] },
-        { id: 'tirzepatide', cat: 0, name: 'Tirzepatide', sizes: [5, 10, 15, 20, 30] },
-        { id: 'cagrilintide', cat: 0, name: 'Cagrilintide', sizes: [5, 10] },
-        { id: 'aod9604', cat: 0, name: 'AOD-9604', sizes: [5], hpl: true },
-        { id: 'frag176', cat: 0, name: 'HGH Fragment 176-191', sizes: [5] },
-        { id: 'amino1mq', cat: 0, name: '5-Amino-1MQ', sizes: [10, 50], hpl: true },
+        { id: 'semaglutide', cat: 0, name: 'Semaglutide', sizes: [2, 5, 10] },
+        { id: 'tirzepatide', cat: 0, name: 'Tirzepatide', sizes: [5, 10] },
+        { id: 'retatrutide', cat: 0, name: 'Retatrutide (R3TA)', sizes: [5, 10, 15, 20, 30, 60], hpl: true },
+        { id: 'cagrilintide', cat: 0, name: 'Cagrilintide', sizes: [5, 10, 20] },
+        { id: 'liraglutide', cat: 0, name: 'Liraglutide', sizes: [5, 10] },
+        { id: 'dulaglutide', cat: 0, name: 'Dulaglutide', sizes: [3, 5, 10] },
+        { id: 'mazdutide', cat: 0, name: 'Mazdutide', sizes: [10, 15] },
+        { id: 'survodutide', cat: 0, name: 'Survodutide', sizes: [10] },
+        { id: 'aod9604', cat: 0, name: 'AOD-9604', sizes: [5, 6], hpl: true },
+        { id: 'frag176', cat: 0, name: 'HGH Fragment 176-191', sizes: [5, 6] },
+        { id: 'amino1mq', cat: 0, name: '5-Amino-1MQ', sizes: [5, 10, 50], hpl: true },
+        { id: 'adipotide', cat: 0, name: 'Adipotide', sizes: [10, 20] },
+        { id: 'aicar', cat: 0, name: 'AICAR', sizes: [50] },
         // Healing & repair
-        { id: 'bpc157', cat: 1, name: 'BPC-157', sizes: [5, 10], hpl: true },
-        { id: 'tb500', cat: 1, name: 'TB-500 (Thymosin β4 fragment)', sizes: [5, 10, 20], hpl: true },
+        { id: 'bpc157', cat: 1, name: 'BPC-157', sizes: [5, 10, 15], hpl: true },
+        { id: 'tb500', cat: 1, name: 'TB-500 (Thymosin β4)', sizes: [2, 5, 10, 20], hpl: true },
+        { id: 'tb500f14', cat: 1, name: 'TB-500 Fragment 1-4', sizes: [100] },
+        { id: 'tb500f1723', cat: 1, name: 'TB-500 Fragment 17-23', sizes: [5, 10] },
         { id: 'ghkcu', cat: 1, name: 'GHK-Cu (Copper peptide)', sizes: [10, 50, 100], hpl: true },
-        { id: 'ara290', cat: 1, name: 'ARA-290', sizes: [10, 12], hpl: true },
+        { id: 'ghkbasic', cat: 1, name: 'GHK Basic (no copper)', sizes: [100] },
         { id: 'kpv', cat: 1, name: 'KPV', sizes: [5, 10] },
+        { id: 'ara290', cat: 1, name: 'ARA-290', sizes: [2, 5, 10, 12, 160], hpl: true },
+        { id: 'b733', cat: 1, name: 'B7-33', sizes: [5, 10] },
+        { id: 'pe2228', cat: 1, name: 'PE-22-28', sizes: [10] },
         // Growth hormone axis
-        { id: 'tesamorelin', cat: 2, name: 'Tesamorelin', sizes: [5, 10], hpl: true },
+        { id: 'hgh', cat: 2, name: 'HGH (Somatropin)', sizes: [], unit: 'IU' },
+        { id: 'tesamorelin', cat: 2, name: 'Tesamorelin', sizes: [2, 5, 10], hpl: true },
         { id: 'ipamorelin', cat: 2, name: 'Ipamorelin', sizes: [2, 5, 10] },
         { id: 'cjc1295', cat: 2, name: 'CJC-1295 (no DAC)', sizes: [2, 5] },
-        { id: 'cjc1295dac', cat: 2, name: 'CJC-1295 with DAC', sizes: [2, 5] },
-        { id: 'sermorelin', cat: 2, name: 'Sermorelin (GHRH 1-29)', sizes: [2, 5] },
+        { id: 'cjc1295dac', cat: 2, name: 'CJC-1295 with DAC', sizes: [2, 5, 20] },
+        { id: 'sermorelin', cat: 2, name: 'Sermorelin (GHRH 1-29)', sizes: [2, 5, 10] },
         { id: 'ghrp2', cat: 2, name: 'GHRP-2', sizes: [5, 10] },
         { id: 'ghrp6', cat: 2, name: 'GHRP-6', sizes: [5, 10] },
-        { id: 'hexarelin', cat: 2, name: 'Hexarelin', sizes: [2, 5] },
-        { id: 'igf1lr3', cat: 2, name: 'IGF-1 LR3', sizes: [0.1, 1] },
+        { id: 'hexarelin', cat: 2, name: 'Hexarelin', sizes: [2, 5, 20] },
+        // Muscle & growth factors
+        { id: 'igf1lr3', cat: 3, name: 'IGF-1 LR3', sizes: [1, 5, 10] },
+        { id: 'igf1des', cat: 3, name: 'IGF-1 DES', sizes: [1, 5] },
+        { id: 'mgf', cat: 3, name: 'MGF (IGF-1 Ec)', sizes: [5] },
+        { id: 'mgfnopeg', cat: 3, name: 'MGF without PEG', sizes: [2, 20] },
+        { id: 'follistatin', cat: 3, name: 'Follistatin 344', sizes: [1] },
+        { id: 'ace031', cat: 3, name: 'ACE-031', sizes: [1] },
+        { id: 'myostatin', cat: 3, name: 'Myostatin (GDF-8)', sizes: [1] },
         // Melanocortin & reproductive
-        { id: 'pt141', cat: 3, name: 'PT-141 (Bremelanotide)', sizes: [10], hpl: true },
-        { id: 'melanotan2', cat: 3, name: 'Melanotan II', sizes: [10], hpl: true },
-        { id: 'melanotan1', cat: 3, name: 'Melanotan I (Afamelanotide)', sizes: [10] },
-        { id: 'hcg', cat: 3, name: 'HCG', sizes: [5000, 10000], unit: 'IU', hpl: true },
-        { id: 'kisspeptin', cat: 3, name: 'Kisspeptin-10', sizes: [5, 10] },
-        { id: 'gonadorelin', cat: 3, name: 'Gonadorelin', sizes: [2] },
-        { id: 'oxytocin', cat: 3, name: 'Oxytocin', sizes: [2, 5] },
+        { id: 'pt141', cat: 4, name: 'PT-141 (Bremelanotide)', sizes: [10], hpl: true },
+        { id: 'melanotan2', cat: 4, name: 'Melanotan II', sizes: [3, 10], hpl: true },
+        { id: 'melanotan1', cat: 4, name: 'Melanotan I (Afamelanotide)', sizes: [10] },
+        { id: 'setmelanotide', cat: 4, name: 'Setmelanotide', sizes: [15] },
+        { id: 'hcg', cat: 4, name: 'HCG', sizes: [2000, 5000, 10000], unit: 'IU', hpl: true },
+        { id: 'hmg', cat: 4, name: 'HMG (Menotropin)', sizes: [75, 750], unit: 'IU' },
+        { id: 'kisspeptin', cat: 4, name: 'Kisspeptin-10', sizes: [5, 10] },
+        { id: 'gonadorelin', cat: 4, name: 'Gonadorelin', sizes: [2, 10] },
+        { id: 'triptorelin', cat: 4, name: 'GnRH (Triptorelin)', sizes: [2] },
+        { id: 'oxytocin', cat: 4, name: 'Oxytocin', sizes: [2, 5, 10] },
         // Cognitive & sleep
-        { id: 'selank', cat: 4, name: 'Selank', sizes: [5, 10, 11], hpl: true },
-        { id: 'semax', cat: 4, name: 'Semax', sizes: [5, 10, 11], hpl: true },
-        { id: 'dsip', cat: 4, name: 'DSIP (Delta sleep-inducing peptide)', sizes: [5] },
-        { id: 'pinealon', cat: 4, name: 'Pinealon', sizes: [10, 20] },
+        { id: 'selank', cat: 5, name: 'Selank', sizes: [5, 10, 11, 30], hpl: true },
+        { id: 'selankamidate', cat: 5, name: 'Selank Amidate (N-Acetyl)', sizes: [20, 30] },
+        { id: 'semax', cat: 5, name: 'Semax', sizes: [5, 10, 11, 30], hpl: true },
+        { id: 'dsip', cat: 5, name: 'DSIP (Delta sleep-inducing peptide)', sizes: [2, 5, 10] },
+        { id: 'cortexin', cat: 5, name: 'Cortexin', sizes: [10] },
+        { id: 'p21', cat: 5, name: 'P21', sizes: [5, 10, 50] },
+        { id: 'fgl', cat: 5, name: 'FGL Peptide', sizes: [2, 5, 10] },
+        { id: 'mif1', cat: 5, name: 'MIF-1', sizes: [30, 50] },
+        { id: 'dermorphin', cat: 5, name: 'Dermorphin', sizes: [10] },
+        { id: 'pinealon', cat: 5, name: 'Pinealon', sizes: [10, 20] },
+        { id: 'vip', cat: 5, name: 'VIP (Vasoactive intestinal peptide)', sizes: [5] },
         // Longevity & mitochondrial
-        { id: 'epithalon', cat: 5, name: 'Epithalon (Epitalon)', sizes: [10, 50], hpl: true },
-        { id: 'motsc', cat: 5, name: 'MOTS-c', sizes: [10], hpl: true },
-        { id: 'ss31', cat: 5, name: 'SS-31 (Elamipretide)', sizes: [10], hpl: true },
-        { id: 'nad', cat: 5, name: 'NAD+', sizes: [500, 1000], hpl: true },
+        { id: 'epithalon', cat: 6, name: 'Epithalon (Epitalon)', sizes: [10, 20, 50], hpl: true },
+        { id: 'motsc', cat: 6, name: 'MOTS-c', sizes: [5, 10], hpl: true },
+        { id: 'humanin', cat: 6, name: 'Humanin', sizes: [5] },
+        { id: 'ss31', cat: 6, name: 'SS-31 (Elamipretide)', sizes: [10, 25, 60], hpl: true },
+        { id: 'nad', cat: 6, name: 'NAD+', sizes: [100, 250, 500, 1000], hpl: true },
+        { id: 'nadbio', cat: 6, name: 'NAD+ Biofermented', sizes: [] },
+        { id: 'foxo4', cat: 6, name: 'FOXO4-DRI', sizes: [2, 10] },
+        { id: 'glutathione', cat: 6, name: 'Glutathione', sizes: [600, 1200] },
         // Immune & antimicrobial
-        { id: 'ta1', cat: 6, name: 'Thymosin Alpha-1', sizes: [5, 10], hpl: true },
-        { id: 'll37', cat: 6, name: 'LL-37', sizes: [5, 10], hpl: true },
-        // Blends (vial amount = total)
-        { id: 'bpctb', cat: 7, name: 'BPC-157 + TB-500 (Wolverine)', sizes: [10, 20], parts: { 10: '5 + 5 mg', 20: '10 + 10 mg' }, hpl: true },
-        { id: 'cjcipa', cat: 7, name: 'CJC-1295 no DAC + Ipamorelin', sizes: [10], parts: { 10: '5 + 5 mg' }, hpl: true },
-        { id: 'glow', cat: 7, name: 'GLOW (GHK-Cu + BPC-157 + TB-500)', sizes: [70], parts: { 70: '50 + 10 + 10 mg' } },
-        { id: 'klow', cat: 7, name: 'KLOW (GHK-Cu + BPC-157 + TB-500 + KPV)', sizes: [80], parts: { 80: '50 + 10 + 10 + 10 mg' } }
+        { id: 'ta1', cat: 7, name: 'Thymosin Alpha-1', sizes: [5, 10], hpl: true },
+        { id: 'll37', cat: 7, name: 'LL-37', sizes: [5, 10], hpl: true },
+        { id: 'thymalin', cat: 7, name: 'Thymalin', sizes: [100] },
+        { id: 'thymulin', cat: 7, name: 'Thymulin', sizes: [10] },
+        { id: 'pnc27', cat: 7, name: 'PNC-27', sizes: [5] },
+        { id: 'pnc28', cat: 7, name: 'PNC-28', sizes: [5] },
+        // Bioregulators
+        { id: 'bronchogen', cat: 8, name: 'Bronchogen', sizes: [10, 20] },
+        { id: 'cardiogen', cat: 8, name: 'Cardiogen', sizes: [20] },
+        { id: 'cartalax', cat: 8, name: 'Cartalax', sizes: [10, 20] },
+        { id: 'chonluten', cat: 8, name: 'Chonluten', sizes: [10, 20] },
+        { id: 'cortagen', cat: 8, name: 'Cortagen', sizes: [10, 20] },
+        { id: 'crystagen', cat: 8, name: 'Crystagen', sizes: [10] },
+        { id: 'livagen', cat: 8, name: 'Livagen', sizes: [20] },
+        { id: 'ovagen', cat: 8, name: 'Ovagen', sizes: [20] },
+        { id: 'pancragen', cat: 8, name: 'Pancragen', sizes: [20] },
+        { id: 'prostamax', cat: 8, name: 'Prostamax', sizes: [5] },
+        { id: 'testagen', cat: 8, name: 'Testagen', sizes: [20] },
+        { id: 'thymogen', cat: 8, name: 'Thymogen', sizes: [20] },
+        { id: 'vesilute', cat: 8, name: 'Vesilute', sizes: [20] },
+        { id: 'vesugen', cat: 8, name: 'Vesugen', sizes: [20] },
+        { id: 'vilon', cat: 8, name: 'Vilon', sizes: [20] },
+        // Skin & cosmetic
+        { id: 'snap8', cat: 9, name: 'SNAP-8', sizes: [10] },
+        // Other research peptides
+        { id: 'pn5', cat: 10, name: 'PN5', sizes: [10] },
+        // Blends
+        { id: 'bpctb', cat: 11, name: 'BPC-157 + TB-500 (Wolverine)', sizes: [5, 10, 20], blend: true, parts: { 10: '5 + 5 mg', 20: '10 + 10 mg' }, hpl: true },
+        { id: 'bpctbcartalax', cat: 11, name: 'BPC-157 + TB-500 + Cartalax', sizes: [], blend: true },
+        { id: 'bpckpvghk', cat: 11, name: 'BPC-157 + KPV + GHK-Cu', sizes: [], blend: true },
+        { id: 'glow', cat: 11, name: 'GLOW (GHK-Cu + BPC-157 + TB-500)', sizes: [70, 80], blend: true, parts: { 70: '50 + 10 + 10 mg' } },
+        { id: 'klow', cat: 11, name: 'KLOW (GHK-Cu + BPC-157 + TB-500 + KPV)', sizes: [50, 80], blend: true, parts: { 80: '50 + 10 + 10 + 10 mg' } },
+        { id: 'cjcipa', cat: 11, name: 'CJC-1295 no DAC + Ipamorelin', sizes: [5, 10], blend: true, parts: { 10: '5 + 5 mg' }, hpl: true },
+        { id: 'cjcdacipa', cat: 11, name: 'CJC-1295 DAC + Ipamorelin', sizes: [5, 10], blend: true },
+        { id: 'sermipa', cat: 11, name: 'Sermorelin + Ipamorelin', sizes: [], blend: true },
+        { id: 'tesaipa', cat: 11, name: 'Tesamorelin + Ipamorelin', sizes: [], blend: true },
+        { id: 'cagrisema', cat: 11, name: 'Cagrilintide + Semaglutide', sizes: [10], blend: true },
+        { id: 'retacagri', cat: 11, name: 'Retatrutide + Cagrilintide', sizes: [20], blend: true },
+        { id: 'retatirz', cat: 11, name: 'Retatrutide + Tirzepatide', sizes: [20], blend: true },
+        { id: 'motschumanin', cat: 11, name: 'MOTS-c + Humanin', sizes: [10], blend: true },
+        { id: 'pt141oxy', cat: 11, name: 'PT-141 + Oxytocin', sizes: [], blend: true },
+        { id: 'selanksemax', cat: 11, name: 'Selank + Semax', sizes: [10, 20], blend: true }
     ];
     const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -1177,7 +1248,8 @@
         }).join('');
         const notes = [];
         if (p.hpl) notes.push('★ In the HPL Peptides catalogue');
-        if (p.parts) notes.push('Blend: the vial amount and the amount per dose are totals of all peptides in the vial');
+        if (p.blend) notes.push('Blend: the vial amount and the amount per dose are totals of all peptides in the vial');
+        if (p.id !== 'custom' && !p.sizes.length) notes.push('No standard vial size listed: enter the amount from your vial label');
         if (p.unit === 'IU') notes.push('Measured in IU (international units)');
         if (p.id === 'custom') notes.push('★ = in the HPL Peptides catalogue. Sizes are typical; always check your vial label.');
         $('pepNote').textContent = notes.join(' · ');
@@ -1279,9 +1351,9 @@
 
         $('peptide').addEventListener('change', () => {
             const p = PRODUCTS.find(x => x.id === $('peptide').value);
-            if (p && p.sizes.length) {
+            if (p && p.id !== 'custom') {
                 $('vialUnit').value = p.unit || 'mg';
-                if (!p.sizes.includes(num('vialAmount'))) $('vialAmount').value = p.sizes[0];
+                if (p.sizes.length && !p.sizes.includes(num('vialAmount'))) $('vialAmount').value = p.sizes[0];
                 syncDoseUnits();
             }
             syncChips(); renderCalc();

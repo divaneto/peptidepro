@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Order Confirmed — PeptidePro</title>
+    <title>Order Confirmed — HPL Peptides</title>
+    <link rel="icon" type="image/png" href="img/favicon.png">
     <style>
         :root {
             --bg: #0a0e14;
@@ -249,7 +250,7 @@
         document.getElementById('orderId').textContent = orderId;
 
         // Get email from localStorage or form
-        const email = localStorage.getItem('peptidepro_email') || 'support@peptidepro.com';
+        const email = localStorage.getItem('peptidepro_email') || 'lab@hplpeptides.ie';
         document.getElementById('orderEmail').textContent = email;
 
         function downloadReceipt() {

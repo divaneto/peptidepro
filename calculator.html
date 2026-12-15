@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Peptide Calculator &amp; Protocol Planner | PeptidePro</title>
+    <title>Peptide Calculator &amp; Protocol Planner | HPL Peptides</title>
+    <link rel="icon" type="image/png" href="img/favicon.png">
     <meta name="description" content="Reconstitution calculator and dated protocol planner for research peptides: concentration, syringe units, dosing calendar, vial tracking and calendar export.">
     <style>
         :root {
@@ -58,6 +59,7 @@
         .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
         .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.5rem; letter-spacing: -0.4px; color: #fff; text-decoration: none; white-space: nowrap; }
         .logo-icon { width: 38px; height: 38px; border-radius: var(--radius-sm); background: linear-gradient(135deg, var(--accent), #228be6); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; box-shadow: 0 0 24px var(--accent-glow); }
+        .logo-img { height: 52px; width: auto; display: block; }
         .nav-links { display: flex; gap: 28px; list-style: none; font-weight: 500; font-size: 0.95rem; }
         .nav-links a { color: var(--text-secondary); text-decoration: none; transition: var(--transition); }
         .nav-links a:hover, .nav-links a.active { color: #fff; }
@@ -209,7 +211,8 @@
 
         @media (max-width: 900px) {
             .grid { grid-template-columns: 1fr; }
-            .nav-links { display: none; }
+            .logo-img { height: 52px; width: auto; display: block; }
+        .nav-links { display: none; }
             .day { min-height: 48px; }
             .day .d { font-size: 0.62rem; }
         }
@@ -230,7 +233,7 @@
 <div class="app-container">
     <header class="header">
         <div class="header-inner">
-            <a href="/" class="logo"><div class="logo-icon">⚛️</div>PeptidePro</a>
+            <a href="/" class="logo"><img src="img/logo-lockup-light.webp" alt="HPL Peptides" class="logo-img" width="240" height="105"></a>
             <nav>
                 <ul class="nav-links">
                     <li><a href="/">Shop</a></li>
@@ -522,7 +525,7 @@
     </section>
 
     <div class="footer">
-        &copy; 2026 PeptidePro Research Supplies. All products for laboratory research use only.
+        &copy; 2026 HPL Peptides. All products for laboratory research use only.
     </div>
 </div>
 
@@ -1025,7 +1028,7 @@
         const p = readProtocol();
         const title = p.name || (PRODUCTS.find(x => x.id === p.peptide) || {}).name || 'Peptide protocol';
         const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PeptidePro//Protocol Planner//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HPL Peptides//Protocol Planner//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
         schedule.forEach((d, i) => {
             const ds = fmtISO(d.date).replace(/-/g, '');
             const tm = d.time.replace(':', '') + '00';
@@ -1034,7 +1037,7 @@
             let desc = `Dose ${i + 1} of ${schedule.length}: ${fmtAmount(d.doseMcg)} = ${round(d.units, 1)} units (${round(d.units / 100, 3)} mL) on a ${state.syringe}-unit U-100 syringe. Vial ${d.vialNo}.`;
             if (d.newVial) desc += ` Reconstitute a new vial: ${p.vialAmount} mg + ${p.waterVol} mL bacteriostatic water.`;
             lines.push('BEGIN:VEVENT',
-                `UID:${ds}T${tm}-${i}-${slug()}@peptidepro`,
+                `UID:${ds}T${tm}-${i}-${slug()}@hplpeptides.ie`,
                 `DTSTAMP:${stamp}`,
                 `DTSTART:${ds}T${tm}`,
                 `DTEND:${de}`,

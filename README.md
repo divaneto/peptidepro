@@ -1,4 +1,6 @@
-# 🧬 PeptidePro – Premium Research Peptides E-Commerce
+<p><img src="img/logo-lockup.webp" alt="HPL Peptides" width="240"></p>
+
+# HPL Peptides – Premium Research Peptides E-Commerce
 
 A modern, high-performance e-commerce platform for research-grade peptides with **Stripe payment integration**, built with vanilla JavaScript, HTML5, and CSS3. Fully serverless with Vercel deployment.
 
@@ -288,13 +290,13 @@ Contributions welcome! Please:
 
 ## ⚖️ Legal Disclaimer
 
-**For Research Use Only.** These peptides are intended solely for scientific research by qualified professionals. Users are responsible for ensuring compliance with all applicable laws and regulations in their jurisdiction. PeptidePro does not endorse any use outside of legitimate research contexts.
+**For Research Use Only.** These peptides are intended solely for scientific research by qualified professionals. Users are responsible for ensuring compliance with all applicable laws and regulations in their jurisdiction. HPL Peptides does not endorse any use outside of legitimate research contexts.
 
 ---
 
 ## 📞 Support
 
-- 📧 Email: support@peptidepro.com
+- 📧 Email: lab@hplpeptides.ie
 - 🐛 Issues: [GitHub Issues](https://github.com/divaneto/peptidepro/issues)
 - 💬 Discussions: [GitHub Discussions](https://github.com/divaneto/peptidepro/discussions)
 

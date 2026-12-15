@@ -1,7 +1,7 @@
 {
   "name": "peptidepro",
   "version": "1.0.0",
-  "description": "PeptidePro - Premium Research Peptides E-Commerce Store with Stripe Integration",
+  "description": "HPL Peptides - Premium Research Peptides E-Commerce Store with Stripe Integration",
   "main": "index.html",
   "scripts": {
     "dev": "npx http-server -p 3000 -c-1",
@@ -15,7 +15,7 @@
     "stripe",
     "lab supplies"
   ],
-  "author": "PeptidePro Team",
+  "author": "HPL Peptides",
   "license": "MIT",
   "dependencies": {
     "stripe": "^12.0.0"

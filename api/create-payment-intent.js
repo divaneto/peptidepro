@@ -28,7 +28,7 @@ export default async function handler(req, res) {
         order_items: JSON.stringify(cart),
         item_count: cart.reduce((sum, item) => sum + item.qty, 0),
       },
-      description: `PeptidePro Research Peptides Order - ${cart.length} items`,
+      description: `HPL Peptides Research Order - ${cart.length} items`,
     });
 
     return res.status(200).json({

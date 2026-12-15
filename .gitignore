@@ -8,3 +8,10 @@ dist/
 build/
 .vercel/
 .next/
+
+# Native app build output
+www/
+*.keystore
+*.jks
+keystore.properties
+HPL-Peptides-test.apk

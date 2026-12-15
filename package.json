@@ -5,7 +5,12 @@
   "private": true,
   "scripts": {
     "dev": "npx http-server -p 3000 -c-1",
-    "start": "npx http-server"
+    "start": "npx http-server",
+    "app:web": "node scripts/build-app-web.mjs",
+    "app:sync": "npm run app:web && npx cap sync",
+    "app:assets": "npx capacitor-assets generate --android --ios --iconBackgroundColor '#0a0e14' --iconBackgroundColorDark '#0a0e14' --splashBackgroundColor '#0a0e14' --splashBackgroundColorDark '#0a0e14'",
+    "android:debug": "npm run app:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run app:sync && cd android && ./gradlew bundleRelease"
   },
   "author": "HPL Peptides",
   "license": "MIT",
@@ -24,7 +29,6 @@
     "@capacitor/ios": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/share": "^9.0.2",
-    "@capacitor/splash-screen": "^9.0.2",
-    "@capacitor/status-bar": "^9.0.2"
+    "@capacitor/splash-screen": "^9.0.2"
   }
 }

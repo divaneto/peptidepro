@@ -1,0 +1,29 @@
+{
+  "appId": "ie.hplpeptides.calculator",
+  "appName": "HPL Peptides",
+  "webDir": "www",
+  "backgroundColor": "#0a0e14",
+  "android": {
+    "backgroundColor": "#0a0e14"
+  },
+  "ios": {
+    "backgroundColor": "#0a0e14",
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 3000,
+      "backgroundColor": "#0a0e14",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    },
+    "LocalNotifications": {
+      "iconColor": "#9b6bf0",
+      "smallIcon": "ic_stat_hpl"
+    }
+  }
+}

@@ -17,6 +17,14 @@ A modern, high-performance e-commerce platform for research-grade peptides with 
 - **Product Details** — Purity %, molecular weight, size, and pricing info
 - **Responsive Design** — Mobile-first, works on all devices
 
+### 🧮 Peptide Calculator & Protocol Planner (`/calculator.html`)
+- **Reconstitution** — concentration, volume and U-100 syringe units per dose, doses per vial, syringe diagram
+- **Dated schedules** — start date, 1–3 doses/day at set times, daily / every other day / every N days / chosen weekdays / 5-on-2-off
+- **Cycles & dose steps** — on/off cycles with breaks, step-ups every N weeks to a cap
+- **Vial tracking** — schedules a new vial when one runs out or passes its use-within limit
+- **Dose log** — tick off doses, next-dose card, month calendar; saved in localStorage
+- **Export** — .ics calendar (with reminders), CSV, print
+
 ### 💳 Payments
 - **Stripe Payment Element** — Card, Apple Pay, Google Pay support
 - **PCI Compliance** — All card data handled securely by Stripe

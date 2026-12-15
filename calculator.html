@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peptide Calculator &amp; Protocol Planner | PeptidePro</title>
+    <meta name="description" content="Reconstitution calculator and dated protocol planner for research peptides: concentration, syringe units, dosing calendar, vial tracking and calendar export.">
+    <style>
+        :root {
+            --bg: #0a0e14;
+            --surface: #131820;
+            --surface-2: #1a1f2b;
+            --border: #252b38;
+            --text: #e0e4eb;
+            --text-secondary: #8b93a5;
+            --accent: #4dabf7;
+            --accent-glow: rgba(77, 171, 247, 0.25);
+            --accent-2: #20c997;
+            --accent-2-glow: rgba(32, 201, 151, 0.2);
+            --warn: #fcc419;
+            --danger: #ff6b6b;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.3);
+            --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --font-mono: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse at 20% 20%, rgba(77, 171, 247, 0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 75% 60%, rgba(32, 201, 151, 0.03) 0%, transparent 55%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .app-container { position: relative; z-index: 1; max-width: 1300px; margin: 0 auto; padding: 0 24px; }
+
+        /* Header (matches index.html) */
+        .header {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(10, 14, 20, 0.85);
+            backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 0;
+        }
+        .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+        .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.5rem; letter-spacing: -0.4px; color: #fff; text-decoration: none; white-space: nowrap; }
+        .logo-icon { width: 38px; height: 38px; border-radius: var(--radius-sm); background: linear-gradient(135deg, var(--accent), #228be6); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; box-shadow: 0 0 24px var(--accent-glow); }
+        .nav-links { display: flex; gap: 28px; list-style: none; font-weight: 500; font-size: 0.95rem; }
+        .nav-links a { color: var(--text-secondary); text-decoration: none; transition: var(--transition); }
+        .nav-links a:hover, .nav-links a.active { color: #fff; }
+
+        .hero { padding: 48px 0 24px; }
+        .hero-badge { display: inline-block; padding: 6px 14px; border-radius: 999px; background: var(--accent-glow); color: var(--accent); font-size: 0.8rem; font-weight: 600; margin-bottom: 14px; }
+        .hero h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -0.8px; line-height: 1.15; color: #fff; }
+        .hero p { color: var(--text-secondary); max-width: 720px; margin-top: 10px; }
+
+        .disclaimer {
+            background: rgba(255, 107, 107, 0.08);
+            border: 1px solid rgba(255, 107, 107, 0.25);
+            border-radius: var(--radius-sm);
+            padding: 14px 18px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 28px;
+        }
+        .disclaimer strong { color: var(--danger); }
+
+        .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab {
+            padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+            background: var(--surface); color: var(--text-secondary); font: inherit; font-weight: 600; font-size: 0.9rem;
+            cursor: pointer; transition: var(--transition);
+        }
+        .tab:hover { color: #fff; border-color: var(--accent); }
+        .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 20px var(--accent-glow); }
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-card); }
+        .card + .card { margin-top: 24px; }
+        .card h2 { font-size: 1.1rem; color: #fff; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+        .card .sub { color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 18px; }
+
+        .field { margin-bottom: 16px; }
+        .field label, .field .label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
+        .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+        input[type="number"], input[type="text"], input[type="date"], input[type="time"], select {
+            width: 100%; padding: 10px 12px; border-radius: var(--radius-sm);
+            background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+            font: inherit; font-size: 0.95rem; transition: var(--transition);
+            color-scheme: dark;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .input-unit { display: flex; }
+        .input-unit input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+        .input-unit select, .input-unit span {
+            width: auto; flex: 0 0 auto; border-left: none; border-top-left-radius: 0; border-bottom-left-radius: 0;
+        }
+        .input-unit span { padding: 10px 12px; background: var(--border); border: 1px solid var(--border); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--text-secondary); font-size: 0.9rem; }
+
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chip {
+            padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
+            color: var(--text-secondary); font: inherit; font-size: 0.82rem; cursor: pointer; transition: var(--transition);
+        }
+        .chip:hover { color: #fff; border-color: var(--accent); }
+        .chip.active { background: var(--accent-glow); border-color: var(--accent); color: #fff; }
+
+        .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; }
+        .stat .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); font-weight: 600; }
+        .stat .v { font-family: var(--font-mono); font-size: 1.35rem; color: #fff; margin-top: 2px; }
+        .stat .v small { font-size: 0.8rem; color: var(--text-secondary); }
+        .stat.hl { border-color: var(--accent); background: linear-gradient(135deg, rgba(77,171,247,0.12), rgba(32,201,151,0.06)); }
+        .stat.hl .v { color: var(--accent); font-size: 1.8rem; }
+
+        .syringe-wrap { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 12px 8px; }
+        .syringe-wrap svg { width: 100%; height: auto; display: block; }
+
+        .alert { border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.85rem; margin-top: 12px; }
+        .alert.warn { background: rgba(252, 196, 25, 0.08); border: 1px solid rgba(252, 196, 25, 0.3); color: var(--warn); }
+        .alert.err { background: rgba(255, 107, 107, 0.08); border: 1px solid rgba(255, 107, 107, 0.3); color: var(--danger); }
+        .alert.ok { background: var(--accent-2-glow); border: 1px solid rgba(32, 201, 151, 0.35); color: var(--accent-2); }
+
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: var(--radius-sm);
+            border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.88rem; font-weight: 600;
+            cursor: pointer; transition: var(--transition);
+        }
+        .btn:hover { border-color: var(--accent); color: #fff; }
+        .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn.primary:hover { box-shadow: 0 0 20px var(--accent-glow); }
+        .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+        .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.9rem; user-select: none; }
+        .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+        .sub-block { border-left: 2px solid var(--border); padding-left: 14px; margin: 4px 0 16px; }
+        .hidden { display: none !important; }
+
+        /* Schedule output */
+        .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .next-dose { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        .next-dose .big { font-size: 1.4rem; color: #fff; font-weight: 700; }
+        .progress { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+        .progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 0; transition: width 0.3s; }
+
+        .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .cal-head h3 { color: #fff; font-size: 1rem; }
+        .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .calendar .dow { font-size: 0.7rem; text-transform: uppercase; color: var(--text-secondary); text-align: center; padding: 4px 0; font-weight: 600; }
+        .day {
+            min-height: 64px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+            padding: 4px 6px; font-size: 0.72rem; position: relative; overflow: hidden;
+        }
+        .day.out { opacity: 0.3; }
+        .day .n { color: var(--text-secondary); font-weight: 600; }
+        .day.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+        .day.dose { background: rgba(77, 171, 247, 0.1); }
+        .day.done { background: rgba(32, 201, 151, 0.14); }
+        .day.off { background: repeating-linear-gradient(45deg, var(--surface-2), var(--surface-2) 6px, rgba(255,255,255,0.02) 6px, rgba(255,255,255,0.02) 12px); }
+        .day .d { display: block; font-family: var(--font-mono); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .day .vial { position: absolute; top: 4px; right: 5px; font-size: 0.7rem; }
+        .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.78rem; color: var(--text-secondary); margin-top: 10px; }
+        .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--border); }
+
+        .table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        th { position: sticky; top: 0; background: var(--surface-2); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-secondary); z-index: 1; }
+        td.mono { font-family: var(--font-mono); }
+        tr.past td { color: var(--text-secondary); }
+        tr.is-today td { background: rgba(77, 171, 247, 0.08); }
+        tr.week-sep td { background: var(--bg); color: var(--text-secondary); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; padding: 6px 12px; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; }
+        .tag.new { background: var(--accent-2-glow); color: var(--accent-2); }
+        .tag.up { background: rgba(252, 196, 25, 0.12); color: var(--warn); }
+        td input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent-2); cursor: pointer; }
+
+        .saved-list { list-style: none; }
+        .saved-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        .saved-list li:last-child { border-bottom: none; }
+        .saved-list .meta { color: var(--text-secondary); font-size: 0.78rem; }
+        .muted { color: var(--text-secondary); font-size: 0.85rem; }
+
+        .footer { text-align: center; padding: 36px 0; color: var(--text-secondary); font-size: 0.8rem; border-top: 1px solid var(--border); margin-top: 48px; }
+
+        .toast {
+            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(120px);
+            background: var(--surface-2); border: 1px solid var(--accent); color: #fff; padding: 12px 20px; border-radius: var(--radius-sm);
+            font-size: 0.9rem; z-index: 500; transition: transform 0.3s, opacity 0.3s; box-shadow: var(--shadow-card);
+            opacity: 0; visibility: hidden;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; visibility: visible; }
+
+        @media (max-width: 900px) {
+            .grid { grid-template-columns: 1fr; }
+            .nav-links { display: none; }
+            .day { min-height: 48px; }
+            .day .d { font-size: 0.62rem; }
+        }
+        @media print {
+            body { background: #fff; color: #000; }
+            body::before, .header, .tabs, .btn-row, .no-print, #panel-calc, .toast { display: none !important; }
+            #panel-protocol { display: block !important; }
+            .card { box-shadow: none; border-color: #ccc; background: #fff; }
+            .grid { grid-template-columns: 1fr; }
+            .stat, .day, th { background: #fff !important; color: #000 !important; border-color: #ccc !important; }
+            .stat .v, .day .d, .card h2, .big { color: #000 !important; }
+            .table-wrap { max-height: none; overflow: visible; }
+            td, th { color: #000 !important; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <header class="header">
+        <div class="header-inner">
+            <a href="/" class="logo"><div class="logo-icon">⚛️</div>PeptidePro</a>
+            <nav>
+                <ul class="nav-links">
+                    <li><a href="/">Shop</a></li>
+                    <li><a href="/calculator.html" class="active">Calculator</a></li>
+                    <li><a href="#">Quality</a></li>
+                    <li><a href="#">Support</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-badge">🧮 Research Tools</div>
+        <h1>Peptide Calculator &amp; Protocol Planner</h1>
+        <p>Work out reconstitution concentration and syringe units, then turn a protocol into a dated schedule with vial tracking, a dose log and calendar export. Everything runs in your browser and is saved only on this device.</p>
+    </section>
+
+    <div class="disclaimer">
+        <strong>⚠️ For Research Use Only.</strong> This tool performs arithmetic on the values you enter. It does not recommend doses or protocols, and it is not medical advice. Always verify calculations independently before use.
+    </div>
+
+    <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="calc" role="tab">🧪 Reconstitution</button>
+        <button class="tab" data-tab="protocol" role="tab">📅 Protocol Schedule</button>
+        <button class="tab" data-tab="saved" role="tab">💾 Saved Protocols <span id="savedCount"></span></button>
+    </div>
+
+    <!-- ============ RECONSTITUTION ============ -->
+    <section class="panel active" id="panel-calc">
+        <div class="grid">
+            <div class="card">
+                <h2>🧪 Vial &amp; Dose</h2>
+                <div class="sub">Pick a product to fill in its vial size, or enter your own values.</div>
+
+                <div class="field">
+                    <label for="peptide">Peptide</label>
+                    <select id="peptide"></select>
+                </div>
+
+                <div class="row">
+                    <div class="field">
+                        <label for="vialAmount">Peptide in vial</label>
+                        <div class="input-unit">
+                            <input type="number" id="vialAmount" min="0" step="any" value="5">
+                            <span>mg</span>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="waterVol">Bacteriostatic water</label>
+                        <div class="input-unit">
+                            <input type="number" id="waterVol" min="0" step="any" value="2">
+                            <span>mL</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="field">
+                    <div class="chips" id="waterChips">
+                        <button class="chip" data-v="0.5">0.5 mL</button>
+                        <button class="chip" data-v="1">1 mL</button>
+                        <button class="chip" data-v="1.5">1.5 mL</button>
+                        <button class="chip active" data-v="2">2 mL</button>
+                        <button class="chip" data-v="2.5">2.5 mL</button>
+                        <button class="chip" data-v="3">3 mL</button>
+                        <button class="chip" data-v="5">5 mL</button>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="dose">Amount per dose</label>
+                    <div class="input-unit">
+                        <input type="number" id="dose" min="0" step="any" value="250">
+                        <select id="doseUnit">
+                            <option value="mcg">mcg</option>
+                            <option value="mg">mg</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <span class="label">Syringe (U-100 insulin)</span>
+                    <div class="chips" id="syringeChips">
+                        <button class="chip" data-v="30">0.3 mL · 30 units</button>
+                        <button class="chip" data-v="50">0.5 mL · 50 units</button>
+                        <button class="chip active" data-v="100">1 mL · 100 units</button>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <h2>📊 Results</h2>
+                    <div class="sub" id="resultSub">Draw to the marked line for one dose.</div>
+                    <div class="results">
+                        <div class="stat hl" style="grid-column: 1 / -1;">
+                            <div class="k">Draw per dose</div>
+                            <div class="v" id="rUnits">—</div>
+                        </div>
+                        <div class="stat"><div class="k">Volume per dose</div><div class="v" id="rVolume">—</div></div>
+                        <div class="stat"><div class="k">Concentration</div><div class="v" id="rConc">—</div></div>
+                        <div class="stat"><div class="k">Per 1 unit (0.01 mL)</div><div class="v" id="rPerUnit">—</div></div>
+                        <div class="stat"><div class="k">Doses per vial</div><div class="v" id="rDoses">—</div></div>
+                    </div>
+                    <div class="syringe-wrap"><svg id="syringe" viewBox="0 0 640 120" aria-label="Syringe fill diagram"></svg></div>
+                    <div id="calcAlerts"></div>
+                    <div class="btn-row" style="margin-top:16px">
+                        <button class="btn primary" id="toProtocol">📅 Build a schedule from this →</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ PROTOCOL ============ -->
+    <section class="panel" id="panel-protocol">
+        <div class="grid">
+            <div class="card no-print">
+                <h2>📅 Protocol Setup</h2>
+                <div class="sub">Uses the vial, water and syringe values from the Reconstitution tab.</div>
+
+                <div class="field">
+                    <label for="pName">Protocol name</label>
+                    <input type="text" id="pName" placeholder="e.g. BPC-157 study A">
+                </div>
+
+                <div class="row">
+                    <div class="field">
+                        <label for="startDate">Start date</label>
+                        <input type="date" id="startDate">
+                    </div>
+                    <div class="field">
+                        <label for="doseTimes">Doses per day</label>
+                        <select id="doseTimes">
+                            <option value="1">1×</option>
+                            <option value="2">2×</option>
+                            <option value="3">3×</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row" id="timeInputs"></div>
+
+                <div class="field">
+                    <label for="freq">Frequency</label>
+                    <select id="freq">
+                        <option value="daily">Every day</option>
+                        <option value="eod">Every other day</option>
+                        <option value="everyN">Every N days</option>
+                        <option value="weekdays">Specific days of the week</option>
+                        <option value="5on2off">5 days on / 2 days off</option>
+                    </select>
+                </div>
+                <div class="sub-block hidden" id="everyNBlock">
+                    <div class="field">
+                        <label for="everyN">Every</label>
+                        <div class="input-unit"><input type="number" id="everyN" min="1" step="1" value="3"><span>days</span></div>
+                    </div>
+                </div>
+                <div class="sub-block hidden" id="weekdaysBlock">
+                    <div class="field">
+                        <span class="label">Days</span>
+                        <div class="chips" id="weekdayChips"></div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="field">
+                        <label for="durationVal">Duration (“on” phase)</label>
+                        <div class="input-unit">
+                            <input type="number" id="durationVal" min="1" step="1" value="8">
+                            <select id="durationUnit">
+                                <option value="weeks">weeks</option>
+                                <option value="days">days</option>
+                                <option value="doses">doses</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <label class="toggle field"><input type="checkbox" id="cycleOn"> Repeat in cycles (on / off)</label>
+                <div class="sub-block hidden" id="cycleBlock">
+                    <div class="row">
+                        <div class="field">
+                            <label for="offWeeks">Break between cycles</label>
+                            <div class="input-unit"><input type="number" id="offWeeks" min="0" step="1" value="4"><span>weeks</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="cycles">Number of cycles</label>
+                            <input type="number" id="cycles" min="1" max="20" step="1" value="2">
+                        </div>
+                    </div>
+                </div>
+
+                <label class="toggle field"><input type="checkbox" id="titrateOn"> Step the dose up over time</label>
+                <div class="sub-block hidden" id="titrateBlock">
+                    <div class="row">
+                        <div class="field">
+                            <label for="titStep">Increase by</label>
+                            <div class="input-unit"><input type="number" id="titStep" min="0" step="any" value="250"><span class="doseUnitLbl">mcg</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="titEvery">Every</label>
+                            <div class="input-unit"><input type="number" id="titEvery" min="1" step="1" value="4"><span>weeks</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="titMax">Up to</label>
+                            <div class="input-unit"><input type="number" id="titMax" min="0" step="any" value="1000"><span class="doseUnitLbl">mcg</span></div>
+                        </div>
+                    </div>
+                    <div class="muted">Starting amount is the “Amount per dose” on the Reconstitution tab.</div>
+                </div>
+
+                <div class="field">
+                    <label for="discardDays">Use reconstituted vial within</label>
+                    <div class="input-unit"><input type="number" id="discardDays" min="1" step="1" value="28"><span>days</span></div>
+                    <div class="muted" style="margin-top:4px">Set this from the product’s storage guidance. A new vial is scheduled when the current one runs out or passes this limit.</div>
+                </div>
+
+                <div class="btn-row">
+                    <button class="btn primary" id="saveProtocol">💾 Save protocol</button>
+                    <button class="btn" id="newProtocol">＋ New</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="card" id="nextCard">
+                    <div class="next-dose">
+                        <div>
+                            <div class="muted" id="nextLabel">Next dose</div>
+                            <div class="big" id="nextDate">—</div>
+                            <div class="muted" id="nextDetail"></div>
+                        </div>
+                        <button class="btn primary no-print" id="markNext">✓ Mark done</button>
+                    </div>
+                    <div class="progress"><div id="progressBar"></div></div>
+                    <div class="muted" style="margin-top:6px" id="progressText"></div>
+                </div>
+
+                <div class="card">
+                    <h2 id="schedTitle">🗓️ Schedule</h2>
+                    <div class="sub" id="schedSub"></div>
+                    <div class="summary" id="summary"></div>
+                    <div id="protoAlerts"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="cal-head">
+                <button class="btn no-print" id="calPrev">‹</button>
+                <h3 id="calTitle"></h3>
+                <button class="btn no-print" id="calNext">›</button>
+            </div>
+            <div class="calendar" id="calendar"></div>
+            <div class="legend">
+                <span><i style="background:rgba(77,171,247,0.25)"></i>Dose day</span>
+                <span><i style="background:rgba(32,201,151,0.35)"></i>Logged</span>
+                <span><i style="background:#1a1f2b"></i>No dose</span>
+                <span>🧪 New vial</span>
+                <span><i style="border-color:var(--accent)"></i>Today</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="cal-head">
+                <h3>📋 Dose list</h3>
+                <div class="btn-row no-print">
+                    <button class="btn" id="exportIcs">📆 Add to calendar (.ics)</button>
+                    <button class="btn" id="exportCsv">⬇️ CSV</button>
+                    <button class="btn" id="printBtn">🖨️ Print</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>✓</th><th>#</th><th>Date</th><th>Time</th><th>Day</th><th>Amount</th><th>Draw</th><th>Vial</th><th>Left in vial</th><th>Notes</th></tr>
+                    </thead>
+                    <tbody id="doseTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ SAVED ============ -->
+    <section class="panel" id="panel-saved">
+        <div class="card">
+            <h2>💾 Saved Protocols</h2>
+            <div class="sub">Stored in this browser only (localStorage). Clearing site data removes them.</div>
+            <ul class="saved-list" id="savedList"></ul>
+        </div>
+    </section>
+
+    <div class="footer">
+        &copy; 2026 PeptidePro Research Supplies. All products for laboratory research use only.
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+    'use strict';
+
+    // ---------- Data ----------
+    // Vial sizes mirror the product catalogue in index.html.
+    const PRODUCTS = [
+        { id: 'custom', name: 'Custom / other', mg: null },
+        { id: 'bpc157', name: 'BPC-157', mg: 5 },
+        { id: 'tb500', name: 'TB-500 (Thymosin β4)', mg: 5 },
+        { id: 'semaglutide', name: 'Semaglutide', mg: 3 },
+        { id: 'tirzepatide', name: 'Tirzepatide', mg: 5 },
+        { id: 'aod9604', name: 'AOD-9604', mg: 5 },
+        { id: 'ipamorelin', name: 'Ipamorelin', mg: 5 },
+        { id: 'cjc1295', name: 'CJC-1295 (no DAC)', mg: 2 },
+        { id: 'melanotan2', name: 'Melanotan II', mg: 10 },
+        { id: 'ghkcu', name: 'GHK-Cu (Copper Peptide)', mg: 50 },
+        { id: 'pt141', name: 'PT-141 (Bremelanotide)', mg: 10 },
+        { id: 'sermorelin', name: 'Sermorelin (GHRH 1-29)', mg: 2 },
+        { id: 'epithalon', name: 'Epithalon (Epitalon)', mg: 10 }
+    ];
+    const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const STORE_KEY = 'peptidepro_protocols_v1';
+    const DRAFT_KEY = 'peptidepro_calc_draft_v1';
+    const MAX_DOSES = 2000;
+
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- State ----------
+    const state = {
+        id: null,            // id of the saved protocol being edited (null = unsaved draft)
+        syringe: 100,
+        weekdays: [1, 3, 5], // Mon, Wed, Fri
+        times: ['08:00', '20:00', '14:00'],
+        log: {},             // doseKey -> true
+        calMonth: null       // Date of first of month shown
+    };
+    let schedule = [];
+
+    // ---------- Date helpers (local dates, no TZ drift) ----------
+    function parseDate(s) {
+        const [y, m, d] = s.split('-').map(Number);
+        return new Date(y, m - 1, d);
+    }
+    function fmtISO(d) {
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+    function dayDiff(a, b) { return Math.round((b - a) / 86400000); }
+    function today() { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); }
+    function fmtLong(d) { return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+    function fmtShort(d) { return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
+
+    // ---------- Number helpers ----------
+    function num(id) { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; }
+    function round(n, p) { const f = Math.pow(10, p); return Math.round(n * f) / f; }
+    function fmtAmount(mcg) {
+        if (mcg >= 1000) return round(mcg / 1000, 3) + ' mg';
+        return round(mcg, 1) + ' mcg';
+    }
+    function toMcg(v, unit) { return unit === 'mg' ? v * 1000 : v; }
+
+    // ---------- Reconstitution ----------
+    function calc() {
+        const vialMcg = num('vialAmount') * 1000;
+        const water = num('waterVol');
+        const unit = $('doseUnit').value;
+        const doseMcg = toMcg(num('dose'), unit);
+        const res = { valid: false, vialMcg, water, doseMcg };
+        if (vialMcg <= 0 || water <= 0 || doseMcg <= 0) return res;
+        res.valid = true;
+        res.concPerMl = vialMcg / water;        // mcg per mL
+        res.perUnit = res.concPerMl / 100;      // mcg per 0.01 mL (1 unit on U-100)
+        res.volume = doseMcg / res.concPerMl;   // mL
+        res.units = res.volume * 100;
+        res.dosesPerVial = vialMcg / doseMcg;
+        return res;
+    }
+    function unitsFor(doseMcg, r) { return (doseMcg / r.concPerMl) * 100; }
+
+    function renderCalc() {
+        const r = calc();
+        const alerts = [];
+        document.querySelectorAll('.doseUnitLbl').forEach(el => el.textContent = $('doseUnit').value);
+        if (!r.valid) {
+            ['rUnits', 'rVolume', 'rConc', 'rPerUnit', 'rDoses'].forEach(id => $(id).textContent = '—');
+            drawSyringe(0);
+            alerts.push(['err', 'Enter a vial amount, water volume and dose greater than zero.']);
+        } else {
+            $('rUnits').innerHTML = round(r.units, 1) + ' <small>units</small>';
+            $('rVolume').innerHTML = round(r.volume, 3) + ' <small>mL</small>';
+            $('rConc').innerHTML = (r.concPerMl >= 1000 ? round(r.concPerMl / 1000, 3) + ' <small>mg/mL</small>' : round(r.concPerMl, 1) + ' <small>mcg/mL</small>');
+            $('rPerUnit').innerHTML = round(r.perUnit, 2) + ' <small>mcg</small>';
+            $('rDoses').innerHTML = round(r.dosesPerVial, 1);
+            drawSyringe(r.units);
+            if (r.units > state.syringe) alerts.push(['err', `This dose needs ${round(r.units, 1)} units, more than the ${state.syringe}-unit syringe holds. Use a larger syringe, add less water, or split the dose.`]);
+            else if (r.units < 2) alerts.push(['warn', 'Under 2 units is hard to measure accurately. Consider adding more water for a weaker concentration.']);
+            if (r.dosesPerVial < 1) alerts.push(['err', 'The dose is larger than the whole vial.']);
+            if (r.units > 0 && Math.abs(r.units - Math.round(r.units)) > 0.05 && r.units <= state.syringe) {
+                alerts.push(['warn', `${round(r.units, 2)} units falls between syringe marks. Rounding to ${Math.round(r.units)} units gives ${fmtAmount(Math.round(r.units) * r.perUnit)}.`]);
+            }
+        }
+        $('calcAlerts').innerHTML = alerts.map(a => `<div class="alert ${a[0]}">${a[1]}</div>`).join('');
+        saveDraft();
+        buildSchedule();
+    }
+
+    function drawSyringe(units) {
+        const cap = state.syringe;
+        const x0 = 60, x1 = 540, y = 40, h = 36;
+        const w = x1 - x0;
+        const fill = Math.min(units, cap) / cap * w;
+        const major = cap === 100 ? 10 : (cap === 50 ? 5 : 5);
+        const minor = cap === 100 ? 2 : 1;
+        let ticks = '';
+        for (let u = 0; u <= cap; u += minor) {
+            const x = x0 + (u / cap) * w;
+            const isMajor = u % major === 0;
+            ticks += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + (isMajor ? 14 : 7)}" stroke="#8b93a5" stroke-width="${isMajor ? 1.4 : 0.8}"/>`;
+            if (isMajor) ticks += `<text x="${x}" y="${y + h + 16}" fill="#8b93a5" font-size="11" text-anchor="middle" font-family="monospace">${u}</text>`;
+        }
+        const over = units > cap;
+        const plungerX = x0 + fill;
+        $('syringe').innerHTML = `
+            <defs><linearGradient id="liq" x1="0" x2="1"><stop offset="0" stop-color="#4dabf7" stop-opacity="0.85"/><stop offset="1" stop-color="#20c997" stop-opacity="0.85"/></linearGradient></defs>
+            <line x1="10" y1="${y + h / 2}" x2="${x0}" y2="${y + h / 2}" stroke="#c8ced8" stroke-width="2"/>
+            <rect x="${x0 - 8}" y="${y + 8}" width="8" height="${h - 16}" fill="#3a4252"/>
+            <rect x="${x0}" y="${y}" width="${fill}" height="${h}" fill="${over ? '#ff6b6b' : 'url(#liq)'}" opacity="0.9"/>
+            <rect x="${x0}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="#c8ced8" stroke-width="1.5"/>
+            ${ticks}
+            <rect x="${plungerX}" y="${y + 2}" width="6" height="${h - 4}" fill="#e0e4eb"/>
+            <line x1="${plungerX + 6}" y1="${y + h / 2}" x2="${Math.max(plungerX + 6, x1 + 60)}" y2="${y + h / 2}" stroke="#8b93a5" stroke-width="5"/>
+            <rect x="${x1}" y="${y - 6}" width="6" height="${h + 12}" fill="#8b93a5"/>
+            <rect x="${Math.max(plungerX + 6, x1 + 60)}" y="${y - 4}" width="8" height="${h + 8}" fill="#8b93a5"/>
+            ${units > 0 ? `<text x="${Math.min(Math.max(x0 + fill, x0 + 20), x1 - 10)}" y="${y - 10}" fill="${over ? '#ff6b6b' : '#4dabf7'}" font-size="13" font-weight="700" text-anchor="middle" font-family="monospace">${round(units, 1)} u</text>` : ''}
+        `;
+    }
+
+    // ---------- Schedule ----------
+    function readProtocol() {
+        return {
+            id: state.id,
+            name: $('pName').value.trim(),
+            peptide: $('peptide').value,
+            vialAmount: num('vialAmount'),
+            waterVol: num('waterVol'),
+            dose: num('dose'),
+            doseUnit: $('doseUnit').value,
+            syringe: state.syringe,
+            startDate: $('startDate').value,
+            doseTimes: parseInt($('doseTimes').value, 10),
+            times: state.times.slice(),
+            freq: $('freq').value,
+            everyN: Math.max(1, Math.floor(num('everyN'))),
+            weekdays: state.weekdays.slice(),
+            durationVal: Math.max(1, Math.floor(num('durationVal'))),
+            durationUnit: $('durationUnit').value,
+            cycleOn: $('cycleOn').checked,
+            offWeeks: Math.max(0, Math.floor(num('offWeeks'))),
+            cycles: Math.min(20, Math.max(1, Math.floor(num('cycles')))),
+            titrateOn: $('titrateOn').checked,
+            titStep: num('titStep'),
+            titEvery: Math.max(1, Math.floor(num('titEvery'))),
+            titMax: num('titMax'),
+            discardDays: Math.max(1, Math.floor(num('discardDays'))),
+            log: state.log
+        };
+    }
+
+    function isDoseDay(p, dayIndex, date) {
+        switch (p.freq) {
+            case 'daily': return true;
+            case 'eod': return dayIndex % 2 === 0;
+            case 'everyN': return dayIndex % p.everyN === 0;
+            case 'weekdays': return p.weekdays.includes(date.getDay());
+            case '5on2off': return dayIndex % 7 < 5;
+        }
+        return false;
+    }
+
+    function generate(p, r) {
+        const out = [];
+        if (!p.startDate || !r.valid) return out;
+        const start = parseDate(p.startDate);
+        const baseDose = toMcg(p.dose, p.doseUnit);
+        const step = toMcg(p.titStep, p.doseUnit);
+        const maxDose = toMcg(p.titMax, p.doseUnit);
+        const times = p.times.slice(0, p.doseTimes).sort();
+        const cycles = p.cycleOn ? p.cycles : 1;
+
+        let vialNo = 0, vialLeft = 0, vialOpened = null;
+        let cycleStart = start;
+        let globalCount = 0;
+
+        for (let c = 0; c < cycles && globalCount < MAX_DOSES; c++) {
+            let dosesInCycle = 0;
+            let lastDoseInCycle = cycleStart;
+            const maxDays = p.durationUnit === 'weeks' ? p.durationVal * 7
+                : p.durationUnit === 'days' ? p.durationVal : 3650;
+            let prevDose = null;
+            for (let i = 0; i < maxDays && globalCount < MAX_DOSES; i++) {
+                if (p.durationUnit === 'doses' && dosesInCycle >= p.durationVal) break;
+                const date = addDays(cycleStart, i);
+                if (!isDoseDay(p, i, date)) continue;
+                for (const t of times) {
+                    if (p.durationUnit === 'doses' && dosesInCycle >= p.durationVal) break;
+                    let doseMcg = baseDose;
+                    if (p.titrateOn && step > 0) {
+                        const steps = Math.floor(i / (p.titEvery * 7));
+                        doseMcg = Math.min(baseDose + steps * step, Math.max(maxDose, baseDose));
+                    }
+                    const notes = [];
+                    let newVial = false;
+                    const expired = vialOpened && dayDiff(vialOpened, date) >= p.discardDays;
+                    if (vialNo === 0 || vialLeft + 1e-9 < doseMcg || expired) {
+                        if (vialNo > 0) notes.push(expired ? `Vial ${vialNo} past ${p.discardDays}-day limit` : `Vial ${vialNo} empty`);
+                        vialNo++;
+                        vialLeft = r.vialMcg;
+                        vialOpened = date;
+                        newVial = true;
+                    }
+                    vialLeft -= doseMcg;
+                    const stepped = prevDose !== null && doseMcg !== prevDose;
+                    prevDose = doseMcg;
+                    out.push({
+                        key: fmtISO(date) + 'T' + t,
+                        date, time: t, cycle: c + 1,
+                        doseMcg, units: unitsFor(doseMcg, r),
+                        vialNo, vialLeft: Math.max(0, vialLeft), newVial, stepped,
+                        notes
+                    });
+                    dosesInCycle++;
+                    globalCount++;
+                    lastDoseInCycle = date;
+                }
+            }
+            if (dosesInCycle === 0) break;
+            // Next cycle starts after the "on" phase plus the break.
+            const onLength = p.durationUnit === 'doses' ? dayDiff(cycleStart, lastDoseInCycle) + 1 : maxDays;
+            cycleStart = addDays(cycleStart, onLength + p.offWeeks * 7);
+        }
+        return out;
+    }
+
+    function buildSchedule() {
+        const r = calc();
+        const p = readProtocol();
+        schedule = generate(p, r);
+        renderProtocol(p, r);
+    }
+
+    function renderProtocol(p, r) {
+        const alerts = [];
+        const t = today();
+        if (!p.startDate) alerts.push(['warn', 'Choose a start date.']);
+        if (!r.valid) alerts.push(['err', 'Complete the Reconstitution tab first.']);
+        if (p.freq === 'weekdays' && p.weekdays.length === 0) alerts.push(['err', 'Select at least one day of the week.']);
+        if (schedule.length >= MAX_DOSES) alerts.push(['warn', `Schedule capped at ${MAX_DOSES} doses.`]);
+
+        const maxUnits = schedule.reduce((m, d) => Math.max(m, d.units), 0);
+        if (maxUnits > state.syringe) alerts.push(['err', `Some doses need ${round(maxUnits, 1)} units, more than the ${state.syringe}-unit syringe.`]);
+
+        $('schedTitle').textContent = '🗓️ ' + (p.name || 'Schedule');
+        const pep = PRODUCTS.find(x => x.id === p.peptide);
+        $('schedSub').textContent = (pep && pep.id !== 'custom' ? pep.name + ' · ' : '') +
+            `${p.vialAmount} mg in ${p.waterVol} mL · ${describeFreq(p)}`;
+
+        if (schedule.length) {
+            const first = schedule[0].date, last = schedule[schedule.length - 1].date;
+            const total = schedule.reduce((s, d) => s + d.doseMcg, 0);
+            const vials = schedule[schedule.length - 1].vialNo;
+            const done = schedule.filter(d => state.log[d.key]).length;
+            $('summary').innerHTML = [
+                ['Start', fmtShort(first)],
+                ['End', fmtShort(last)],
+                ['Length', (dayDiff(first, last) + 1) + ' <small>days</small>'],
+                ['Doses', schedule.length],
+                ['Total amount', fmtAmount(total)],
+                ['Vials needed', vials]
+            ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+            // Next dose
+            const next = schedule.find(d => !state.log[d.key] && d.date >= t) || schedule.find(d => !state.log[d.key]);
+            if (next) {
+                const diff = dayDiff(t, next.date);
+                const when = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff < 0 ? `${-diff} day${diff === -1 ? '' : 's'} overdue` : `In ${diff} days`;
+                $('nextLabel').textContent = 'Next dose · ' + when;
+                $('nextDate').textContent = fmtLong(next.date) + ' · ' + next.time;
+                $('nextDetail').textContent = `${fmtAmount(next.doseMcg)} = ${round(next.units, 1)} units · Vial ${next.vialNo}` + (next.newVial ? ' (reconstitute new vial)' : '');
+                $('markNext').disabled = false;
+                $('markNext').dataset.key = next.key;
+            } else {
+                $('nextLabel').textContent = 'Protocol';
+                $('nextDate').textContent = 'All doses logged 🎉';
+                $('nextDetail').textContent = '';
+                $('markNext').disabled = true;
+            }
+            const pct = Math.round(done / schedule.length * 100);
+            $('progressBar').style.width = pct + '%';
+            $('progressText').textContent = `${done} of ${schedule.length} doses logged (${pct}%)`;
+            const missed = schedule.filter(d => !state.log[d.key] && d.date < t).length;
+            if (missed) alerts.push(['warn', `${missed} past dose${missed > 1 ? 's are' : ' is'} not logged.`]);
+        } else {
+            $('summary').innerHTML = '';
+            $('nextLabel').textContent = 'Next dose';
+            $('nextDate').textContent = '—';
+            $('nextDetail').textContent = '';
+            $('progressBar').style.width = '0';
+            $('progressText').textContent = '';
+            $('markNext').disabled = true;
+        }
+        $('protoAlerts').innerHTML = alerts.map(a => `<div class="alert ${a[0]}">${a[1]}</div>`).join('');
+        renderTable();
+        renderCalendar();
+    }
+
+    function describeFreq(p) {
+        const per = p.doseTimes > 1 ? `${p.doseTimes}× ` : '';
+        let f;
+        switch (p.freq) {
+            case 'daily': f = per + 'daily'; break;
+            case 'eod': f = per + 'every other day'; break;
+            case 'everyN': f = per + `every ${p.everyN} days`; break;
+            case 'weekdays': f = per + (p.weekdays.length ? p.weekdays.slice().sort().map(d => DOW[d]).join('/') : 'no days'); break;
+            case '5on2off': f = per + '5 on / 2 off'; break;
+        }
+        f += ` for ${p.durationVal} ${p.durationUnit}`;
+        if (p.cycleOn) f += `, ${p.cycles} cycles with ${p.offWeeks}-week breaks`;
+        return f;
+    }
+
+    function renderTable() {
+        const t = today();
+        let html = '', lastWeek = null, lastCycle = null;
+        schedule.forEach((d, i) => {
+            if (d.cycle !== lastCycle && state._cycles > 1) {
+                html += `<tr class="week-sep"><td colspan="10">Cycle ${d.cycle}</td></tr>`;
+                lastCycle = d.cycle;
+            }
+            const wk = Math.floor(dayDiff(schedule[0].date, d.date) / 7) + 1;
+            if (wk !== lastWeek) {
+                html += `<tr class="week-sep"><td colspan="10">Week ${wk} · ${fmtShort(d.date)}</td></tr>`;
+                lastWeek = wk;
+            }
+            const cls = (d.date < t ? 'past' : '') + (dayDiff(d.date, t) === 0 ? ' is-today' : '');
+            const notes = d.notes.slice();
+            if (d.newVial) notes.unshift(`<span class="tag new">🧪 Reconstitute vial ${d.vialNo}</span>`);
+            if (d.stepped) notes.unshift('<span class="tag up">▲ Dose step</span>');
+            html += `<tr class="${cls}">
+                <td><input type="checkbox" data-key="${d.key}" ${state.log[d.key] ? 'checked' : ''} aria-label="Logged"></td>
+                <td class="mono">${i + 1}</td>
+                <td>${fmtShort(d.date)} ${d.date.getFullYear()}</td>
+                <td class="mono">${d.time}</td>
+                <td>${DOW[d.date.getDay()]}</td>
+                <td class="mono">${fmtAmount(d.doseMcg)}</td>
+                <td class="mono">${round(d.units, 1)} u</td>
+                <td class="mono">${d.vialNo}</td>
+                <td class="mono">${fmtAmount(d.vialLeft)}</td>
+                <td>${notes.join(' ')}</td>
+            </tr>`;
+        });
+        $('doseTable').innerHTML = html || '<tr><td colspan="10" class="muted" style="text-align:center;padding:24px">No doses scheduled yet.</td></tr>';
+    }
+
+    function renderCalendar() {
+        if (!state.calMonth) {
+            const base = schedule.length ? schedule[0].date : today();
+            state.calMonth = new Date(base.getFullYear(), base.getMonth(), 1);
+        }
+        const m = state.calMonth;
+        $('calTitle').textContent = MONTHS[m.getMonth()] + ' ' + m.getFullYear();
+        const byDay = {};
+        schedule.forEach(d => { (byDay[fmtISO(d.date)] = byDay[fmtISO(d.date)] || []).push(d); });
+        const firstDow = (m.getDay() + 6) % 7; // Monday-first
+        const gridStart = addDays(m, -firstDow);
+        const t = today();
+        const startD = schedule.length ? schedule[0].date : null;
+        const endD = schedule.length ? schedule[schedule.length - 1].date : null;
+        let html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="dow">${d}</div>`).join('');
+        for (let i = 0; i < 42; i++) {
+            const d = addDays(gridStart, i);
+            const doses = byDay[fmtISO(d)] || [];
+            const inRange = startD && d >= startD && d <= endD;
+            const allDone = doses.length && doses.every(x => state.log[x.key]);
+            let cls = 'day';
+            if (d.getMonth() !== m.getMonth()) cls += ' out';
+            if (dayDiff(d, t) === 0) cls += ' today';
+            if (doses.length) cls += allDone ? ' done' : ' dose';
+            else if (inRange) cls += ' off';
+            html += `<div class="${cls}" title="${doses.map(x => x.time + ' ' + fmtAmount(x.doseMcg) + ' (' + round(x.units, 1) + ' u)').join('\n')}">
+                <span class="n">${d.getDate()}</span>${doses.some(x => x.newVial) ? '<span class="vial">🧪</span>' : ''}
+                ${doses.map(x => `<span class="d">${state.log[x.key] ? '✓ ' : ''}${round(x.units, 1)}u</span>`).join('')}
+            </div>`;
+        }
+        $('calendar').innerHTML = html;
+    }
+
+    // ---------- Persistence ----------
+    function loadAll() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch (e) { return []; } }
+    function saveAll(list) { localStorage.setItem(STORE_KEY, JSON.stringify(list)); renderSaved(); }
+    function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(readProtocol())); } catch (e) { /* ignore */ } }
+
+    function persistLog() {
+        // Logging a dose on a saved protocol updates it in place.
+        if (state.id) {
+            const list = loadAll();
+            const item = list.find(x => x.id === state.id);
+            if (item) { item.log = state.log; saveAll(list); }
+        }
+        saveDraft();
+    }
+
+    function applyProtocol(p) {
+        state.id = p.id || null;
+        $('pName').value = p.name || '';
+        $('peptide').value = p.peptide || 'custom';
+        $('vialAmount').value = p.vialAmount ?? 5;
+        $('waterVol').value = p.waterVol ?? 2;
+        $('dose').value = p.dose ?? 250;
+        $('doseUnit').value = p.doseUnit || 'mcg';
+        state.syringe = p.syringe || 100;
+        $('startDate').value = p.startDate || fmtISO(today());
+        $('doseTimes').value = String(p.doseTimes || 1);
+        state.times = (p.times && p.times.length ? p.times : ['08:00', '20:00', '14:00']).concat(['08:00', '20:00', '14:00']).slice(0, 3);
+        $('freq').value = p.freq || 'daily';
+        $('everyN').value = p.everyN || 3;
+        state.weekdays = p.weekdays || [1, 3, 5];
+        $('durationVal').value = p.durationVal || 8;
+        $('durationUnit').value = p.durationUnit || 'weeks';
+        $('cycleOn').checked = !!p.cycleOn;
+        $('offWeeks').value = p.offWeeks ?? 4;
+        $('cycles').value = p.cycles || 2;
+        $('titrateOn').checked = !!p.titrateOn;
+        $('titStep').value = p.titStep ?? 250;
+        $('titEvery').value = p.titEvery || 4;
+        $('titMax').value = p.titMax ?? 1000;
+        $('discardDays').value = p.discardDays || 28;
+        state.log = p.log || {};
+        state.calMonth = null;
+        syncChips();
+        syncVisibility();
+        renderTimes();
+        renderWeekdays();
+        renderCalc();
+    }
+
+    function renderSaved() {
+        const list = loadAll();
+        $('savedCount').textContent = list.length ? `(${list.length})` : '';
+        if (!list.length) {
+            $('savedList').innerHTML = '<li class="muted">No saved protocols yet. Set one up on the Protocol Schedule tab and press “Save protocol”.</li>';
+            return;
+        }
+        $('savedList').innerHTML = list.map(p => {
+            const pep = PRODUCTS.find(x => x.id === p.peptide);
+            const done = Object.keys(p.log || {}).length;
+            return `<li>
+                <div>
+                    <strong>${escapeHtml(p.name || 'Untitled protocol')}</strong>${state.id === p.id ? ' <span class="tag new">open</span>' : ''}
+                    <div class="meta">${pep && pep.id !== 'custom' ? escapeHtml(pep.name) + ' · ' : ''}starts ${p.startDate ? fmtLong(parseDate(p.startDate)) : '—'} · ${escapeHtml(describeFreq(p))} · ${done} logged</div>
+                </div>
+                <div class="btn-row">
+                    <button class="btn" data-open="${p.id}">Open</button>
+                    <button class="btn" data-dup="${p.id}">Duplicate</button>
+                    <button class="btn danger" data-del="${p.id}">Delete</button>
+                </div>
+            </li>`;
+        }).join('');
+    }
+
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+    // ---------- Export ----------
+    function download(name, content, type) {
+        const blob = new Blob([content], { type });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+    }
+    function slug() { return ($('pName').value.trim() || 'peptide-protocol').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+    function icsEscape(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+    function icsFold(line) {
+        const out = [];
+        while (line.length > 74) { out.push(line.slice(0, 74)); line = ' ' + line.slice(74); }
+        out.push(line);
+        return out.join('\r\n');
+    }
+
+    function exportIcs() {
+        if (!schedule.length) return toast('Nothing to export yet.');
+        const p = readProtocol();
+        const title = p.name || (PRODUCTS.find(x => x.id === p.peptide) || {}).name || 'Peptide protocol';
+        const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PeptidePro//Protocol Planner//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+        schedule.forEach((d, i) => {
+            const ds = fmtISO(d.date).replace(/-/g, '');
+            const tm = d.time.replace(':', '') + '00';
+            const endT = new Date(d.date); const [hh, mm] = d.time.split(':').map(Number); endT.setHours(hh, mm + 15);
+            const de = fmtISO(endT).replace(/-/g, '') + 'T' + String(endT.getHours()).padStart(2, '0') + String(endT.getMinutes()).padStart(2, '0') + '00';
+            let desc = `Dose ${i + 1} of ${schedule.length}: ${fmtAmount(d.doseMcg)} = ${round(d.units, 1)} units (${round(d.units / 100, 3)} mL) on a ${state.syringe}-unit U-100 syringe. Vial ${d.vialNo}.`;
+            if (d.newVial) desc += ` Reconstitute a new vial: ${p.vialAmount} mg + ${p.waterVol} mL bacteriostatic water.`;
+            lines.push('BEGIN:VEVENT',
+                `UID:${ds}T${tm}-${i}-${slug()}@peptidepro`,
+                `DTSTAMP:${stamp}`,
+                `DTSTART:${ds}T${tm}`,
+                `DTEND:${de}`,
+                icsFold('SUMMARY:' + icsEscape(`${d.newVial ? '🧪 ' : ''}${title}: ${round(d.units, 1)} u`)),
+                icsFold('DESCRIPTION:' + icsEscape(desc)),
+                'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape(title), 'TRIGGER:-PT10M', 'END:VALARM',
+                'END:VEVENT');
+        });
+        lines.push('END:VCALENDAR');
+        download(slug() + '.ics', lines.join('\r\n'), 'text/calendar');
+        toast(`Exported ${schedule.length} calendar events.`);
+    }
+
+    function exportCsv() {
+        if (!schedule.length) return toast('Nothing to export yet.');
+        const rows = [['#', 'Date', 'Time', 'Weekday', 'Cycle', 'Amount (mcg)', 'Units', 'Volume (mL)', 'Vial', 'Left in vial (mcg)', 'New vial', 'Logged']];
+        schedule.forEach((d, i) => rows.push([i + 1, fmtISO(d.date), d.time, DOW[d.date.getDay()], d.cycle, round(d.doseMcg, 2), round(d.units, 2), round(d.units / 100, 4), d.vialNo, round(d.vialLeft, 2), d.newVial ? 'yes' : '', state.log[d.key] ? 'yes' : '']));
+        download(slug() + '.csv', rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\n'), 'text/csv');
+    }
+
+    // ---------- UI wiring ----------
+    function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function syncChips() {
+        document.querySelectorAll('#waterChips .chip').forEach(c => c.classList.toggle('active', parseFloat(c.dataset.v) === num('waterVol')));
+        document.querySelectorAll('#syringeChips .chip').forEach(c => c.classList.toggle('active', parseInt(c.dataset.v, 10) === state.syringe));
+    }
+    function syncVisibility() {
+        const f = $('freq').value;
+        $('everyNBlock').classList.toggle('hidden', f !== 'everyN');
+        $('weekdaysBlock').classList.toggle('hidden', f !== 'weekdays');
+        $('cycleBlock').classList.toggle('hidden', !$('cycleOn').checked);
+        $('titrateBlock').classList.toggle('hidden', !$('titrateOn').checked);
+        state._cycles = $('cycleOn').checked ? num('cycles') : 1;
+    }
+    function renderTimes() {
+        const n = parseInt($('doseTimes').value, 10);
+        let html = '';
+        for (let i = 0; i < n; i++) {
+            html += `<div class="field"><label for="time${i}">Time ${n > 1 ? i + 1 : ''}</label><input type="time" id="time${i}" data-i="${i}" value="${state.times[i]}"></div>`;
+        }
+        $('timeInputs').innerHTML = html;
+    }
+    function renderWeekdays() {
+        const order = [1, 2, 3, 4, 5, 6, 0];
+        $('weekdayChips').innerHTML = order.map(d => `<button class="chip ${state.weekdays.includes(d) ? 'active' : ''}" data-d="${d}">${DOW[d]}</button>`).join('');
+    }
+
+    function switchTab(name) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+        document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+        if (name === 'saved') renderSaved();
+    }
+
+    function init() {
+        $('peptide').innerHTML = PRODUCTS.map(p => `<option value="${p.id}">${p.name}${p.mg ? ` — ${p.mg} mg vial` : ''}</option>`).join('');
+
+        document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+        $('peptide').addEventListener('change', () => {
+            const p = PRODUCTS.find(x => x.id === $('peptide').value);
+            if (p && p.mg) $('vialAmount').value = p.mg;
+            renderCalc();
+        });
+        ['vialAmount', 'waterVol', 'dose'].forEach(id => $(id).addEventListener('input', () => { syncChips(); renderCalc(); }));
+        $('doseUnit').addEventListener('change', renderCalc);
+
+        $('waterChips').addEventListener('click', e => {
+            const c = e.target.closest('.chip'); if (!c) return;
+            $('waterVol').value = c.dataset.v; syncChips(); renderCalc();
+        });
+        $('syringeChips').addEventListener('click', e => {
+            const c = e.target.closest('.chip'); if (!c) return;
+            state.syringe = parseInt(c.dataset.v, 10); syncChips(); renderCalc();
+        });
+        $('toProtocol').addEventListener('click', () => switchTab('protocol'));
+
+        // Protocol inputs
+        ['pName', 'everyN', 'durationVal', 'offWeeks', 'cycles', 'titStep', 'titEvery', 'titMax', 'discardDays'].forEach(id =>
+            $(id).addEventListener('input', () => { syncVisibility(); buildSchedule(); saveDraft(); }));
+        ['startDate', 'freq', 'durationUnit', 'cycleOn', 'titrateOn'].forEach(id =>
+            $(id).addEventListener('change', () => { syncVisibility(); state.calMonth = null; buildSchedule(); saveDraft(); }));
+        $('doseTimes').addEventListener('change', () => { renderTimes(); buildSchedule(); saveDraft(); });
+        $('timeInputs').addEventListener('change', e => {
+            if (e.target.dataset.i === undefined) return;
+            state.times[+e.target.dataset.i] = e.target.value || '08:00';
+            buildSchedule(); saveDraft();
+        });
+        $('weekdayChips').addEventListener('click', e => {
+            const c = e.target.closest('.chip'); if (!c) return;
+            const d = +c.dataset.d;
+            state.weekdays = state.weekdays.includes(d) ? state.weekdays.filter(x => x !== d) : state.weekdays.concat(d);
+            renderWeekdays(); buildSchedule(); saveDraft();
+        });
+
+        $('doseTable').addEventListener('change', e => {
+            const k = e.target.dataset.key; if (!k) return;
+            if (e.target.checked) state.log[k] = true; else delete state.log[k];
+            persistLog(); renderProtocol(readProtocol(), calc());
+        });
+        $('markNext').addEventListener('click', () => {
+            const k = $('markNext').dataset.key; if (!k) return;
+            state.log[k] = true; persistLog(); renderProtocol(readProtocol(), calc());
+            toast('Dose logged ✓');
+        });
+
+        $('calPrev').addEventListener('click', () => { const m = state.calMonth; state.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); renderCalendar(); });
+        $('calNext').addEventListener('click', () => { const m = state.calMonth; state.calMonth = new Date(m.getFullYear(), m.getMonth() + 1, 1); renderCalendar(); });
+
+        $('exportIcs').addEventListener('click', exportIcs);
+        $('exportCsv').addEventListener('click', exportCsv);
+        $('printBtn').addEventListener('click', () => window.print());
+
+        $('saveProtocol').addEventListener('click', () => {
+            const p = readProtocol();
+            if (!p.name) { $('pName').focus(); return toast('Give the protocol a name first.'); }
+            const list = loadAll();
+            if (state.id) {
+                const i = list.findIndex(x => x.id === state.id);
+                if (i >= 0) list[i] = p; else list.push(p);
+            } else {
+                p.id = state.id = 'p' + Date.now().toString(36);
+                list.push(p);
+            }
+            saveAll(list); saveDraft();
+            toast('Protocol saved.');
+        });
+        $('newProtocol').addEventListener('click', () => {
+            applyProtocol({ startDate: fmtISO(today()) });
+            toast('Started a new protocol.');
+        });
+
+        $('savedList').addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b) return;
+            const list = loadAll();
+            if (b.dataset.open) {
+                const p = list.find(x => x.id === b.dataset.open);
+                if (p) { applyProtocol(p); switchTab('protocol'); }
+            } else if (b.dataset.dup) {
+                const p = list.find(x => x.id === b.dataset.dup);
+                if (p) {
+                    const copy = JSON.parse(JSON.stringify(p));
+                    copy.id = 'p' + Date.now().toString(36);
+                    copy.name = (p.name || 'Protocol') + ' (copy)';
+                    copy.log = {};
+                    list.push(copy); saveAll(list);
+                }
+            } else if (b.dataset.del) {
+                const p = list.find(x => x.id === b.dataset.del);
+                if (p && confirm(`Delete “${p.name || 'Untitled protocol'}”? Its dose log will be lost.`)) {
+                    saveAll(list.filter(x => x.id !== b.dataset.del));
+                    if (state.id === b.dataset.del) state.id = null;
+                }
+            }
+        });
+
+        let draft = null;
+        try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch (e) { /* ignore */ }
+        applyProtocol(draft || { startDate: fmtISO(today()) });
+        renderSaved();
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>

@@ -25,7 +25,7 @@ import { WindDial } from '@/components/WindDial'
 import { TargetView } from '@/components/TargetView'
 import { calculateBallistics, customDistances, MAX_INCLINE_DEG, validateBallistics } from '@/lib/ballistics'
 import { getScope, SCOPE_OPTIONS } from '@/lib/scopes'
-import { conversion, displayEnergy, formatNumber, formatSigned, parseDistanceList, rangeSystemOf, units } from '@/lib/units'
+import { conversion, displayEnergy, formatNumber, formatRange, formatSigned, parseDistanceList, rangeSystemOf, units } from '@/lib/units'
 import { useStoredState } from '@/hooks/use-stored-state'
 import {
   DEFAULT_CARD,
@@ -170,31 +170,10 @@ export default function Home() {
     )))
   }
 
-  // Ranges are stored in yards at full precision, so an exact entry such as
-  // 115 m is kept exactly and shows as 115 m again. Only a step-mode range card
-  // whose values are all round (e.g. the 100/1000/100 yd default) is re-laid-out
-  // in round numbers of the new unit; anything the shooter typed is left alone.
+  // Ranges are stored in yards at full precision and converted exactly when the
+  // range unit changes: nothing is ever rounded or re-laid-out (100 yd → 91.4 m).
   const changeRangeUnit = (next: RangeUnit) => {
     setSettings((current) => ({ ...current, rangeUnit: next }))
-    if (next === rangeUnit) return
-    const nextSystem = next === 'm' ? 'metric' : 'imperial'
-    setCard((current) => {
-      if (current.mode !== 'step') return current
-      const shown = [current.startYards, current.maxYards, current.stepYards]
-        .map((value) => conversion.range.from(value, rangeSystem))
-      const isRoundLayout = shown.every((value) => Math.abs(value / 25 - Math.round(value / 25)) < 1e-6)
-      if (!isRoundLayout) return current
-      const snap = (yards: number, step: number, min: number) => conversion.range.to(
-        Math.max(min, Math.round(conversion.range.from(yards, nextSystem) / step) * step),
-        nextSystem,
-      )
-      return {
-        ...current,
-        startYards: snap(current.startYards, 50, 0),
-        maxYards: snap(current.maxYards, 50, 50),
-        stepYards: snap(current.stepYards, 25, 25),
-      }
-    })
   }
 
   // IMP/MET also moves the range unit along with it; the range unit can then be
@@ -269,7 +248,7 @@ export default function Home() {
     if (!result) return ''
     const elevation = outputUnit === 'MIL' ? result.solution.elevationMil : result.solution.elevationMoa
     const windage = outputUnit === 'MIL' ? result.solution.windageMil : result.solution.windageMoa
-    return `${activeProfile.name}\nTarget ${formatNumber(conversion.range.from(conditions.targetRangeYards, rangeSystem), 0)} ${units.range(rangeSystem)}\nElevation ${formatSigned(elevation, 2)} ${outputUnit} ${elevation >= 0 ? 'UP' : 'DOWN'}\nWindage ${formatSigned(windage, 2)} ${outputUnit} ${windage >= 0 ? 'RIGHT' : 'LEFT'}`
+    return `${activeProfile.name}\nTarget ${formatRange(conversion.range.from(conditions.targetRangeYards, rangeSystem))} ${units.range(rangeSystem)}\nElevation ${formatSigned(elevation, 2)} ${outputUnit} ${elevation >= 0 ? 'UP' : 'DOWN'}\nWindage ${formatSigned(windage, 2)} ${outputUnit} ${windage >= 0 ? 'RIGHT' : 'LEFT'}`
   }, [result, outputUnit, activeProfile.name, conditions.targetRangeYards, rangeSystem])
 
   const copySolution = async () => {
@@ -417,7 +396,7 @@ export default function Home() {
                     value={conditions.targetRangeYards}
                     unit={units.range(rangeSystem)}
                     conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
-                    decimals={0}
+                    decimals={1}
                     step={1}
                     min={10}
                     hint="Exact rangefinder reading, any whole number"
@@ -569,7 +548,7 @@ export default function Home() {
                   <dl>
                     <div><dt>Muzzle</dt><dd>{formatNumber(conversion.velocity.from(activeProfile.muzzleVelocityFps, unitSystem), 0)} {units.velocity(unitSystem)}</dd></div>
                     <div><dt>Drag</dt><dd>{activeProfile.dragModel} · {formatNumber(activeProfile.bc, 3)}</dd></div>
-                    <div><dt>Zero</dt><dd>{formatNumber(conversion.range.from(activeProfile.zeroRangeYards, rangeSystem), 0)} {units.range(rangeSystem)}</dd></div>
+                    <div><dt>Zero</dt><dd>{formatRange(conversion.range.from(activeProfile.zeroRangeYards, rangeSystem))} {units.range(rangeSystem)}</dd></div>
                   </dl>
                 </div>
               </section>
@@ -589,7 +568,7 @@ export default function Home() {
                   {activeProfile.name}
                   <ChevronRight aria-hidden="true" />
                 </button>
-                <strong>{formatNumber(conversion.range.from(conditions.targetRangeYards, rangeSystem), 0)} <small>{units.range(rangeSystem)}</small></strong>
+                <strong>{formatRange(conversion.range.from(conditions.targetRangeYards, rangeSystem))} <small>{units.range(rangeSystem)}</small></strong>
               </div>
 
               {result ? (
@@ -787,7 +766,7 @@ export default function Home() {
                   value={card.startYards}
                   unit={units.range(rangeSystem)}
                   conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
-                  decimals={0}
+                  decimals={1}
                   step={1}
                   min={0}
                   onValueChange={(value) => updateCard('startYards', value)}
@@ -798,7 +777,7 @@ export default function Home() {
                   value={card.maxYards}
                   unit={units.range(rangeSystem)}
                   conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
-                  decimals={0}
+                  decimals={1}
                   step={1}
                   min={10}
                   onValueChange={(value) => updateCard('maxYards', value)}
@@ -809,7 +788,7 @@ export default function Home() {
                   value={card.stepYards}
                   unit={units.range(rangeSystem)}
                   conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
-                  decimals={0}
+                  decimals={1}
                   step={1}
                   min={1}
                   onValueChange={(value) => updateCard('stepYards', value)}
@@ -856,7 +835,7 @@ export default function Home() {
                     <tbody>
                       {result.rows.map((row) => (
                         <tr key={row.rangeYards}>
-                          <th scope="row">{formatNumber(conversion.range.from(row.rangeYards, rangeSystem), 0)}</th>
+                          <th scope="row">{formatRange(conversion.range.from(row.rangeYards, rangeSystem))}</th>
                           <td>{formatSigned(outputUnit === 'MIL' ? row.elevationMil : row.elevationMoa, 2)}</td>
                           <td>{formatSigned(outputUnit === 'MIL' ? row.windageMil : row.windageMoa, 2)}</td>
                           <td>{formatSigned(conversion.drop.from(row.dropInches, unitSystem), 1)}</td>
@@ -872,7 +851,7 @@ export default function Home() {
                   {result.rows.map((row) => (
                     <article key={row.rangeYards} className="range-mobile-row">
                       <header>
-                        <strong>{formatNumber(conversion.range.from(row.rangeYards, rangeSystem), 0)} <small>{units.range(rangeSystem)}</small></strong>
+                        <strong>{formatRange(conversion.range.from(row.rangeYards, rangeSystem))} <small>{units.range(rangeSystem)}</small></strong>
                         {(() => {
                           const rowElevation = outputUnit === 'MIL' ? row.elevationMil : row.elevationMoa
                           return <span>{formatNumber(Math.abs(rowElevation), 2)} {outputUnit} <small>{rowElevation >= 0 ? 'UP' : 'DOWN'}</small></span>
@@ -993,7 +972,7 @@ export default function Home() {
                   value={activeProfile.zeroRangeYards}
                   unit={units.range(rangeSystem)}
                   conversion={{ from: (value) => conversion.range.from(value, rangeSystem), to: (value) => conversion.range.to(value, rangeSystem) }}
-                  decimals={0}
+                  decimals={1}
                   step={1}
                   onValueChange={(value) => updateProfile({ zeroRangeYards: value })}
                 />

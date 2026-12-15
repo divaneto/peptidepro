@@ -78,6 +78,12 @@ export function formatNumber(value: number, decimals = 1) {
   }).format(value)
 }
 
+/** Range display: whole numbers as-is (115), otherwise one decimal (91.4). Never hides a fraction by rounding to 0 dp. */
+export function formatRange(value: number) {
+  if (!Number.isFinite(value)) return '—'
+  return new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(value)
+}
+
 export function formatSigned(value: number, decimals = 1) {
   if (!Number.isFinite(value)) return '—'
   const formatted = formatNumber(Math.abs(value), decimals)

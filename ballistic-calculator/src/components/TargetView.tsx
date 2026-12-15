@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { SegmentControl } from '@/components/field-controls'
 import { ScopeReticle } from '@/components/ScopeReticle'
-import { conversion, formatNumber, formatSigned, units } from '@/lib/units'
+import { conversion, formatNumber, formatRange, formatSigned, units } from '@/lib/units'
 import type { ScopeOption } from '@/lib/scopes'
 import type { RangeRow, TargetType, UnitSystem } from '@/types/ballistics'
 
@@ -114,7 +114,7 @@ export function TargetView({ row, targetType, unitSystem, rangeSystem = unitSyst
   const indicatorY = Math.max(28, Math.min(372, aimPixelY))
   const indicatorAngle = Math.atan2(aimPixelY - 200, aimPixelX - 200) * 180 / Math.PI
   const sizeText = `${formatNumber(conversion.drop.from(target.width, unitSystem), 0)} × ${formatNumber(conversion.drop.from(target.height, unitSystem), 0)} ${dropUnit}`
-  const rangeText = `${formatNumber(conversion.range.from(row.rangeYards, rangeSystem), 0)} ${units.range(rangeSystem)}`
+  const rangeText = `${formatRange(conversion.range.from(row.rangeYards, rangeSystem))} ${units.range(rangeSystem)}`
 
   return (
     <div className="target-visual-view">

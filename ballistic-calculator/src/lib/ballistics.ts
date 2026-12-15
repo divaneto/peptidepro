@@ -103,6 +103,18 @@ async function fireAt(fire: (max: number, step: number) => Promise<RangeRow[]>, 
   return { ...row, rangeYards }
 }
 
+/** Even-step rows that begin exactly at the start value: start, start + step, … ≤ end. */
+export function stepDistances(card: RangeCardSettings) {
+  const distances: number[] = []
+  if (!(card.stepYards > 0)) return distances
+  for (let index = 0; index <= 1000; index += 1) {
+    const distance = card.startYards + index * card.stepYards
+    if (distance > card.maxYards + 1e-6) break
+    if (distance >= 1) distances.push(distance)
+  }
+  return distances
+}
+
 export function customDistances(card: RangeCardSettings) {
   return [...new Set(card.customYards.filter(Number.isFinite).map((value) => Number(value.toFixed(6))))]
     .sort((a, b) => a - b)
@@ -121,8 +133,8 @@ export async function calculateBallistics(
     rows = []
     for (const distance of customDistances(card)) rows.push(await fireAt(fire, distance))
   } else {
-    rows = (await fire(card.maxYards, card.stepYards))
-      .filter((row) => row.rangeYards >= card.startYards - 0.001)
+    rows = []
+    for (const distance of stepDistances(card)) rows.push(await fireAt(fire, distance))
   }
 
   return { solution, rows, calculatedAt: new Date() }
@@ -179,7 +191,7 @@ export function validateBallistics(
     isFiniteNumber(card.maxYards)
     && isFiniteNumber(card.stepYards)
     && card.stepYards > 0
-    && card.maxYards / card.stepYards > 100
+    && (card.maxYards - (Number.isFinite(card.startYards) ? card.startYards : 0)) / card.stepYards >= 100
   ) {
     errors.push('Range card is limited to 100 rows. Increase the step size.')
   }

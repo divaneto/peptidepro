@@ -8,7 +8,7 @@ An installable mobile app (PWA) for peptide reconstitution maths and dated proto
 
 | Tab | What it does |
 |---|---|
-| **Calculator** | Vial size (product presets or custom), bacteriostatic water, amount per dose (mcg/mg) and U-100 syringe size → units to draw, volume, concentration, mcg per unit, doses per vial, syringe diagram, warnings (over syringe capacity, under 2 units, between marks) |
+| **Calculator** | Peptide presets: 43 research peptides and blends in 8 categories, with the full HPL Peptides catalogue marked ★ and its vial sizes, IU support for HCG; or custom vial size, bacteriostatic water, amount per dose (mcg/mg) and U-100 syringe size → units to draw, volume, concentration, mcg per unit, doses per vial, syringe diagram, warnings (over syringe capacity, under 2 units, between marks) |
 | **Plan** | Start date, 1–3 doses a day at set times, frequency (daily, every other day, every N days, chosen weekdays, 5 on / 2 off), duration in weeks/days/doses, on/off cycles, dose steps every N weeks up to a cap, "use vial within N days" limit → summary of dates, doses, total amount and vials |
 | **Doses** | Next-dose card with *Mark done*, progress, month calendar, full dose list with tick-offs, new-vial and dose-step markers, export to calendar (.ics with 10-minute reminders) or CSV, using the phone's share sheet where available |
 | **Protocols** | Save, open, duplicate and delete protocols; install instructions |

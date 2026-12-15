@@ -338,11 +338,16 @@
                 <div class="field">
                     <label for="peptide">Peptide</label>
                     <select id="peptide"></select>
+                    <div class="muted" id="pepNote" style="margin-top:6px"></div>
+                </div>
+                <div class="field hidden" id="vialSizeField">
+                    <span class="label">Vial size</span>
+                    <div class="chips" id="vialChips"></div>
                 </div>
                 <div class="row">
                     <div class="field">
                         <label for="vialAmount">Peptide in vial</label>
-                        <div class="input-unit"><input type="number" id="vialAmount" inputmode="decimal" min="0" step="any" value="5"><span>mg</span></div>
+                        <div class="input-unit"><input type="number" id="vialAmount" inputmode="decimal" min="0" step="any" value="5"><select id="vialUnit" aria-label="Vial unit"><option value="mg">mg</option><option value="IU">IU</option></select></div>
                     </div>
                     <div class="field">
                         <label for="waterVol">Bac water</label>
@@ -605,20 +610,62 @@
 
     // ---------- Data ----------
     // Common vial sizes; "Custom" lets the user type any amount.
+    // Peptide presets. hpl: true = in the HPL Peptides catalogue (hplpeptides.ie, Dec 2026), with its vial sizes.
+    // Other entries use commonly sold vial sizes. Every value stays editable: always check the vial label.
+    // Blends: the vial amount is the total of all peptides in the vial, so "amount per dose" is the blend total too.
+    const CATEGORIES = ['GLP-1 & metabolic', 'Healing & repair', 'Growth hormone axis', 'Melanocortin & reproductive', 'Cognitive & sleep', 'Longevity & mitochondrial', 'Immune & antimicrobial', 'Blends'];
     const PRODUCTS = [
-        { id: 'custom', name: 'Custom / other', mg: null },
-        { id: 'bpc157', name: 'BPC-157', mg: 5 },
-        { id: 'tb500', name: 'TB-500 (Thymosin β4)', mg: 5 },
-        { id: 'semaglutide', name: 'Semaglutide', mg: 3 },
-        { id: 'tirzepatide', name: 'Tirzepatide', mg: 5 },
-        { id: 'aod9604', name: 'AOD-9604', mg: 5 },
-        { id: 'ipamorelin', name: 'Ipamorelin', mg: 5 },
-        { id: 'cjc1295', name: 'CJC-1295 (no DAC)', mg: 2 },
-        { id: 'melanotan2', name: 'Melanotan II', mg: 10 },
-        { id: 'ghkcu', name: 'GHK-Cu (Copper Peptide)', mg: 50 },
-        { id: 'pt141', name: 'PT-141 (Bremelanotide)', mg: 10 },
-        { id: 'sermorelin', name: 'Sermorelin (GHRH 1-29)', mg: 2 },
-        { id: 'epithalon', name: 'Epithalon (Epitalon)', mg: 10 }
+        { id: 'custom', name: 'Custom / other', sizes: [] },
+        // GLP-1 & metabolic
+        { id: 'retatrutide', cat: 0, name: 'Retatrutide (R3TA)', sizes: [10, 20, 30, 60], hpl: true },
+        { id: 'semaglutide', cat: 0, name: 'Semaglutide', sizes: [2, 3, 5, 10] },
+        { id: 'tirzepatide', cat: 0, name: 'Tirzepatide', sizes: [5, 10, 15, 20, 30] },
+        { id: 'cagrilintide', cat: 0, name: 'Cagrilintide', sizes: [5, 10] },
+        { id: 'aod9604', cat: 0, name: 'AOD-9604', sizes: [5], hpl: true },
+        { id: 'frag176', cat: 0, name: 'HGH Fragment 176-191', sizes: [5] },
+        { id: 'amino1mq', cat: 0, name: '5-Amino-1MQ', sizes: [10, 50], hpl: true },
+        // Healing & repair
+        { id: 'bpc157', cat: 1, name: 'BPC-157', sizes: [5, 10], hpl: true },
+        { id: 'tb500', cat: 1, name: 'TB-500 (Thymosin β4 fragment)', sizes: [5, 10, 20], hpl: true },
+        { id: 'ghkcu', cat: 1, name: 'GHK-Cu (Copper peptide)', sizes: [10, 50, 100], hpl: true },
+        { id: 'ara290', cat: 1, name: 'ARA-290', sizes: [10, 12], hpl: true },
+        { id: 'kpv', cat: 1, name: 'KPV', sizes: [5, 10] },
+        // Growth hormone axis
+        { id: 'tesamorelin', cat: 2, name: 'Tesamorelin', sizes: [5, 10], hpl: true },
+        { id: 'ipamorelin', cat: 2, name: 'Ipamorelin', sizes: [2, 5, 10] },
+        { id: 'cjc1295', cat: 2, name: 'CJC-1295 (no DAC)', sizes: [2, 5] },
+        { id: 'cjc1295dac', cat: 2, name: 'CJC-1295 with DAC', sizes: [2, 5] },
+        { id: 'sermorelin', cat: 2, name: 'Sermorelin (GHRH 1-29)', sizes: [2, 5] },
+        { id: 'ghrp2', cat: 2, name: 'GHRP-2', sizes: [5, 10] },
+        { id: 'ghrp6', cat: 2, name: 'GHRP-6', sizes: [5, 10] },
+        { id: 'hexarelin', cat: 2, name: 'Hexarelin', sizes: [2, 5] },
+        { id: 'igf1lr3', cat: 2, name: 'IGF-1 LR3', sizes: [0.1, 1] },
+        // Melanocortin & reproductive
+        { id: 'pt141', cat: 3, name: 'PT-141 (Bremelanotide)', sizes: [10], hpl: true },
+        { id: 'melanotan2', cat: 3, name: 'Melanotan II', sizes: [10], hpl: true },
+        { id: 'melanotan1', cat: 3, name: 'Melanotan I (Afamelanotide)', sizes: [10] },
+        { id: 'hcg', cat: 3, name: 'HCG', sizes: [5000, 10000], unit: 'IU', hpl: true },
+        { id: 'kisspeptin', cat: 3, name: 'Kisspeptin-10', sizes: [5, 10] },
+        { id: 'gonadorelin', cat: 3, name: 'Gonadorelin', sizes: [2] },
+        { id: 'oxytocin', cat: 3, name: 'Oxytocin', sizes: [2, 5] },
+        // Cognitive & sleep
+        { id: 'selank', cat: 4, name: 'Selank', sizes: [5, 10, 11], hpl: true },
+        { id: 'semax', cat: 4, name: 'Semax', sizes: [5, 10, 11], hpl: true },
+        { id: 'dsip', cat: 4, name: 'DSIP (Delta sleep-inducing peptide)', sizes: [5] },
+        { id: 'pinealon', cat: 4, name: 'Pinealon', sizes: [10, 20] },
+        // Longevity & mitochondrial
+        { id: 'epithalon', cat: 5, name: 'Epithalon (Epitalon)', sizes: [10, 50], hpl: true },
+        { id: 'motsc', cat: 5, name: 'MOTS-c', sizes: [10], hpl: true },
+        { id: 'ss31', cat: 5, name: 'SS-31 (Elamipretide)', sizes: [10], hpl: true },
+        { id: 'nad', cat: 5, name: 'NAD+', sizes: [500, 1000], hpl: true },
+        // Immune & antimicrobial
+        { id: 'ta1', cat: 6, name: 'Thymosin Alpha-1', sizes: [5, 10], hpl: true },
+        { id: 'll37', cat: 6, name: 'LL-37', sizes: [5, 10], hpl: true },
+        // Blends (vial amount = total)
+        { id: 'bpctb', cat: 7, name: 'BPC-157 + TB-500 (Wolverine)', sizes: [10, 20], parts: { 10: '5 + 5 mg', 20: '10 + 10 mg' }, hpl: true },
+        { id: 'cjcipa', cat: 7, name: 'CJC-1295 no DAC + Ipamorelin', sizes: [10], parts: { 10: '5 + 5 mg' }, hpl: true },
+        { id: 'glow', cat: 7, name: 'GLOW (GHK-Cu + BPC-157 + TB-500)', sizes: [70], parts: { 70: '50 + 10 + 10 mg' } },
+        { id: 'klow', cat: 7, name: 'KLOW (GHK-Cu + BPC-157 + TB-500 + KPV)', sizes: [80], parts: { 80: '50 + 10 + 10 + 10 mg' } }
     ];
     const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -653,12 +700,28 @@
     // ---------- Number helpers ----------
     function num(id) { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; }
     function round(n, p) { const f = Math.pow(10, p); return Math.round(n * f) / f; }
-    function fmtAmount(mcg) { return mcg >= 1000 ? round(mcg / 1000, 3) + ' mg' : round(mcg, 1) + ' mcg'; }
+    // Amounts are kept in a base unit: mcg for mass, IU for IU-labelled products (e.g. HCG).
+    function isIU() { return $('vialUnit').value === 'IU'; }
+    function fmtAmount(x) {
+        if (isIU()) return round(x, 1).toLocaleString() + ' IU';
+        return x >= 1000 ? round(x / 1000, 3) + ' mg' : round(x, 1) + ' mcg';
+    }
     function toMcg(v, unit) { return unit === 'mg' ? v * 1000 : v; }
+    function baseLabel() { return isIU() ? 'IU' : 'mcg'; }
+    function syncDoseUnits() {
+        const sel = $('doseUnit');
+        const want = isIU() ? ['IU'] : ['mcg', 'mg'];
+        const have = Array.from(sel.options).map(o => o.value);
+        if (have.join() !== want.join()) {
+            const prev = sel.value;
+            sel.innerHTML = want.map(u => `<option value="${u}">${u}</option>`).join('');
+            sel.value = want.includes(prev) ? prev : want[0];
+        }
+    }
 
     // ---------- Reconstitution ----------
     function calc() {
-        const vialMcg = num('vialAmount') * 1000;
+        const vialMcg = isIU() ? num('vialAmount') : num('vialAmount') * 1000;
         const water = num('waterVol');
         const doseMcg = toMcg(num('dose'), $('doseUnit').value);
         const r = { valid: false, vialMcg, water, doseMcg };
@@ -687,8 +750,9 @@
             $('rUnits').innerHTML = round(r.units, 1) + ' <small>units</small>';
             $('rUnitsSub').textContent = `${fmtAmount(r.doseMcg)} · ${round(r.volume, 3)} mL on a ${state.syringe}-unit syringe`;
             $('rVolume').innerHTML = round(r.volume, 3) + ' <small>mL</small>';
-            $('rConc').innerHTML = r.concPerMl >= 1000 ? round(r.concPerMl / 1000, 3) + ' <small>mg/mL</small>' : round(r.concPerMl, 1) + ' <small>mcg/mL</small>';
-            $('rPerUnit').innerHTML = round(r.perUnit, 2) + ' <small>mcg</small>';
+            $('rConc').innerHTML = isIU() ? round(r.concPerMl, 1).toLocaleString() + ' <small>IU/mL</small>'
+                : r.concPerMl >= 1000 ? round(r.concPerMl / 1000, 3) + ' <small>mg/mL</small>' : round(r.concPerMl, 1) + ' <small>mcg/mL</small>';
+            $('rPerUnit').innerHTML = round(r.perUnit, 2) + ` <small>${baseLabel()}</small>`;
             $('rDoses').textContent = round(r.dosesPerVial, 1);
             drawSyringe(r.units);
             if (r.units > state.syringe) alerts.push(['err', `Needs ${round(r.units, 1)} units, more than the ${state.syringe}-unit syringe holds. Use a larger syringe, less water, or split the dose.`]);
@@ -743,6 +807,7 @@
             name: $('pName').value.trim(),
             peptide: $('peptide').value,
             vialAmount: num('vialAmount'),
+            vialUnit: $('vialUnit').value,
             waterVol: num('waterVol'),
             dose: num('dose'),
             doseUnit: $('doseUnit').value,
@@ -842,7 +907,7 @@
 
         $('schedTitle').textContent = p.name || 'Summary';
         const pep = PRODUCTS.find(x => x.id === p.peptide);
-        $('schedSub').textContent = (pep && pep.id !== 'custom' ? pep.name + ' · ' : '') + `${p.vialAmount} mg in ${p.waterVol} mL · ${describeFreq(p)}`;
+        $('schedSub').textContent = (pep && pep.id !== 'custom' ? pep.name + ' · ' : '') + `${p.vialAmount} ${p.vialUnit || 'mg'} in ${p.waterVol} mL · ${describeFreq(p)}`;
 
         let due = 0;
         if (schedule.length) {
@@ -984,11 +1049,14 @@
     function applyProtocol(p) {
         state.id = p.id || null;
         $('pName').value = p.name || '';
-        $('peptide').value = PRODUCTS.some(x => x.id === p.peptide) ? p.peptide : 'custom';
+        const pid = p.peptide;
+        $('peptide').value = PRODUCTS.some(x => x.id === pid) ? pid : 'custom';
         $('vialAmount').value = p.vialAmount ?? 5;
+        $('vialUnit').value = p.vialUnit === 'IU' ? 'IU' : 'mg';
+        syncDoseUnits();
         $('waterVol').value = p.waterVol ?? 2;
         $('dose').value = p.dose ?? 250;
-        $('doseUnit').value = p.doseUnit || 'mcg';
+        $('doseUnit').value = isIU() ? 'IU' : (p.doseUnit === 'mg' ? 'mg' : 'mcg');
         state.syringe = p.syringe || 100;
         $('startDate').value = p.startDate || fmtISO(today());
         $('doseTimes').value = String(p.doseTimes || 1);
@@ -1074,7 +1142,7 @@
             const end = new Date(d.date); end.setHours(hh, mm + 15);
             const de = fmtISO(end).replace(/-/g, '') + 'T' + String(end.getHours()).padStart(2, '0') + String(end.getMinutes()).padStart(2, '0') + '00';
             let desc = `Dose ${i + 1} of ${schedule.length}: ${fmtAmount(d.doseMcg)} = ${round(d.units, 1)} units (${round(d.units / 100, 3)} mL) on a ${state.syringe}-unit U-100 syringe. Vial ${d.vialNo}.`;
-            if (d.newVial) desc += ` Reconstitute a new vial: ${p.vialAmount} mg + ${p.waterVol} mL bacteriostatic water.`;
+            if (d.newVial) desc += ` Reconstitute a new vial: ${p.vialAmount} ${p.vialUnit || 'mg'} + ${p.waterVol} mL bacteriostatic water.`;
             lines.push('BEGIN:VEVENT', `UID:${ds}T${tm}-${i}-${slug()}@hplpeptides.ie`, `DTSTAMP:${stamp}`, `DTSTART:${ds}T${tm}`, `DTEND:${de}`,
                 icsFold('SUMMARY:' + icsEscape(`${d.newVial ? '🧪 ' : ''}${title}: ${round(d.units, 1)} u`)),
                 icsFold('DESCRIPTION:' + icsEscape(desc)),
@@ -1086,7 +1154,7 @@
 
     function exportCsv() {
         if (!schedule.length) return toast('Nothing to export yet.');
-        const rows = [['#', 'Date', 'Time', 'Weekday', 'Cycle', 'Amount (mcg)', 'Units', 'Volume (mL)', 'Vial', 'Left in vial (mcg)', 'New vial', 'Logged']];
+        const rows = [['#', 'Date', 'Time', 'Weekday', 'Cycle', `Amount (${baseLabel()})`, 'Units', 'Volume (mL)', 'Vial', `Left in vial (${baseLabel()})`, 'New vial', 'Logged']];
         schedule.forEach((d, i) => rows.push([i + 1, fmtISO(d.date), d.time, DOW[d.date.getDay()], d.cycle, round(d.doseMcg, 2), round(d.units, 2), round(d.units / 100, 4), d.vialNo, round(d.vialLeft, 2), d.newVial ? 'yes' : '', state.log[d.key] ? 'yes' : '']));
         shareOrDownload(slug() + '.csv', rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\n'), 'text/csv');
     }
@@ -1100,6 +1168,19 @@
         toast._t = setTimeout(() => el.classList.remove('show'), 2200);
     }
     function syncChips() {
+        const p = PRODUCTS.find(x => x.id === $('peptide').value) || PRODUCTS[0];
+        const unit = p.unit || 'mg';
+        $('vialSizeField').classList.toggle('hidden', !p.sizes.length);
+        $('vialChips').innerHTML = p.sizes.map(v => {
+            const label = p.parts && p.parts[v] ? p.parts[v] : v.toLocaleString() + ' ' + unit;
+            return `<button class="chip ${num('vialAmount') === v && $('vialUnit').value === unit ? 'active' : ''}" data-v="${v}">${label}</button>`;
+        }).join('');
+        const notes = [];
+        if (p.hpl) notes.push('★ In the HPL Peptides catalogue');
+        if (p.parts) notes.push('Blend: the vial amount and the amount per dose are totals of all peptides in the vial');
+        if (p.unit === 'IU') notes.push('Measured in IU (international units)');
+        if (p.id === 'custom') notes.push('★ = in the HPL Peptides catalogue. Sizes are typical; always check your vial label.');
+        $('pepNote').textContent = notes.join(' · ');
         document.querySelectorAll('#waterChips .chip').forEach(c => c.classList.toggle('active', parseFloat(c.dataset.v) === num('waterVol')));
         document.querySelectorAll('#syringeChips .chip').forEach(c => c.classList.toggle('active', parseInt(c.dataset.v, 10) === state.syringe));
     }
@@ -1191,13 +1272,24 @@
 
     // ---------- Wiring ----------
     function init() {
-        $('peptide').innerHTML = PRODUCTS.map(p => `<option value="${p.id}">${p.name}${p.mg ? ` — ${p.mg} mg` : ''}</option>`).join('');
+        const opt = p => `<option value="${p.id}">${p.name}${p.hpl ? ' ★' : ''}</option>`;
+        $('peptide').innerHTML = opt(PRODUCTS[0]) + CATEGORIES.map((c, i) =>
+            `<optgroup label="${c}">${PRODUCTS.filter(p => p.cat === i).map(opt).join('')}</optgroup>`).join('');
         document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
         $('peptide').addEventListener('change', () => {
             const p = PRODUCTS.find(x => x.id === $('peptide').value);
-            if (p && p.mg) $('vialAmount').value = p.mg;
-            renderCalc();
+            if (p && p.sizes.length) {
+                $('vialUnit').value = p.unit || 'mg';
+                if (!p.sizes.includes(num('vialAmount'))) $('vialAmount').value = p.sizes[0];
+                syncDoseUnits();
+            }
+            syncChips(); renderCalc();
+        });
+        $('vialUnit').addEventListener('change', () => { syncDoseUnits(); syncChips(); renderCalc(); });
+        $('vialChips').addEventListener('click', e => {
+            const c = e.target.closest('.chip'); if (!c) return;
+            $('vialAmount').value = c.dataset.v; syncChips(); renderCalc();
         });
         ['vialAmount', 'waterVol', 'dose'].forEach(id => $(id).addEventListener('input', () => { syncChips(); renderCalc(); }));
         $('doseUnit').addEventListener('change', renderCalc);

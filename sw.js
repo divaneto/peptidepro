@@ -1,5 +1,5 @@
 // Offline support: precache the app shell, then serve from cache and refresh in the background.
-const CACHE = 'hpl-calc-v2';
+const CACHE = 'hpl-calc-v3';
 const ASSETS = [
   './',
   'index.html',

@@ -1,29 +1,15 @@
 {
   "name": "peptidepro",
-  "version": "1.0.0",
-  "description": "HPL Peptides - Premium Research Peptides E-Commerce Store with Stripe Integration",
-  "main": "index.html",
+  "version": "2.0.0",
+  "description": "HPL Peptides Calculator - installable peptide reconstitution calculator and protocol planner (PWA)",
+  "private": true,
   "scripts": {
     "dev": "npx http-server -p 3000 -c-1",
-    "build": "echo 'Static site with serverless functions'",
     "start": "npx http-server"
   },
-  "keywords": [
-    "peptides",
-    "research",
-    "e-commerce",
-    "stripe",
-    "lab supplies"
-  ],
   "author": "HPL Peptides",
   "license": "MIT",
-  "dependencies": {
-    "stripe": "^12.0.0"
-  },
   "devDependencies": {
     "http-server": "^14.1.1"
-  },
-  "engines": {
-    "node": "18.x"
   }
 }

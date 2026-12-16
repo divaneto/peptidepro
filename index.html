@@ -241,6 +241,9 @@
         .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: var(--transition); }
         .switch input:checked + i { background: var(--accent); }
         .switch input:checked + i::after { transform: translateX(18px); }
+        .proto { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--accent-glow); background: rgba(155, 107, 240, 0.08); font-size: 0.85rem; }
+        .proto .row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .proto .muted { font-size: 0.75rem; margin-top: 4px; }
         .sub-block { border-left: 2px solid var(--accent-glow); padding: 4px 0 4px 12px; margin: 2px 0 12px; }
         .hidden { display: none !important; }
         .muted { color: var(--text-secondary); font-size: 0.8rem; }
@@ -339,6 +342,13 @@
                     <label for="peptide">Peptide</label>
                     <select id="peptide"></select>
                     <div class="muted" id="pepNote" style="margin-top:6px"></div>
+                    <div class="proto hidden" id="protoBox">
+                        <div class="row-top">
+                            <div><span class="muted" style="font-size:0.75rem;margin:0">WPA reference protocol</span><br><strong id="protoText"></strong></div>
+                            <button class="btn sm primary" id="protoUse">Use</button>
+                        </div>
+                        <div class="muted" id="protoNote"></div>
+                    </div>
                 </div>
                 <div class="field hidden" id="vialSizeField">
                     <span class="label">Vial size</span>
@@ -394,7 +404,7 @@
             </div>
 
             <button class="btn primary block" id="toProtocol">📅 Plan a dated schedule →</button>
-            <p class="ruo" style="margin-top:14px"><strong>For research use only.</strong> This app does arithmetic on the values you enter. It does not recommend doses and is not medical advice. Verify every calculation.</p>
+            <p class="ruo" style="margin-top:14px"><strong>For research use only.</strong> This app does arithmetic on the values you enter. Reference protocols are shown as published by the World Peptide Association; they are not recommendations from HPL Peptides and are not medical advice. Verify every calculation.</p>
         </section>
 
         <!-- ============ PLAN ============ -->
@@ -748,6 +758,79 @@
         { id: 'pt141oxy', cat: 11, name: 'PT-141 + Oxytocin', sizes: [], blend: true },
         { id: 'selanksemax', cat: 11, name: 'Selank + Semax', sizes: [10, 20], blend: true }
     ];
+
+    // Reference protocols as published by the World Peptide Association (worldpeptideassociation.com, compound
+    // table, checked Dec 2026): [amount per dose, unit, frequency], copied as given. "each peptide" means the
+    // amount of every peptide in the blend. WPA gives no duration or cycle length.
+    const WPA_PROTOCOLS = {
+        'bpc157': [250, 'mcg', 'twice daily'],
+        'tb500': [2, 'mg', 'twice weekly'],
+        'bpctb': [250, 'mcg', 'daily (each peptide)'],
+        'cjc1295': [100, 'mcg', 'before bed'],
+        'cjc1295dac': [2, 'mg', 'weekly'],
+        'ipamorelin': [200, 'mcg', 'before bed'],
+        'semaglutide': [250, 'mcg', 'weekly'],
+        'tirzepatide': [2.5, 'mg', 'weekly'],
+        'igf1lr3': [20, 'mcg', 'daily'],
+        'aod9604': [400, 'mcg', 'daily (morning fasted)'],
+        'glutathione': [600, 'mg', 'twice weekly'],
+        'gonadorelin': [100, 'mcg', 'as directed'],
+        'bronchogen': [10, 'mg', 'daily'],
+        'cartalax': [10, 'mg', 'daily'],
+        'chonluten': [10, 'mg', 'daily'],
+        'cortagen': [10, 'mg', 'daily'],
+        'liraglutide': [600, 'mcg', 'daily'],
+        'tesamorelin': [2, 'mg', 'daily'],
+        'retatrutide': [2, 'mg', 'weekly'],
+        'kpv': [200, 'mcg', 'daily'],
+        'cagrilintide': [100, 'mcg', 'daily'],
+        'pt141': [1, 'mg', 'as needed'],
+        'nad': [50, 'mg', 'twice weekly'],
+        'adipotide': [100, 'mcg', 'daily'],
+        'ara290': [4, 'mg', 'every other day'],
+        'b733': [100, 'mcg', 'daily'],
+        'motsc': [10, 'mg', 'weekly'],
+        'humanin': [5, 'mg', 'daily'],
+        'kisspeptin': [500, 'mcg', 'twice daily'],
+        'igf1des': [20, 'mcg', 'post workout'],
+        'oxytocin': [10, 'mcg', 'as needed'],
+        'semax': [300, 'mcg', 'twice daily'],
+        'ta1': [1.6, 'mg', 'twice weekly'],
+        'snap8': [500, 'mcg', 'daily'],
+        'amino1mq': [25, 'mg', 'daily'],
+        'melanotan1': [1, 'mg', 'daily'],
+        'ss31': [5, 'mg', 'daily'],
+        'selank': [300, 'mcg', 'twice daily'],
+        'mif1': [5, 'mg', 'daily'],
+        'selanksemax': [300, 'mcg', 'daily (each peptide)'],
+        'selankamidate': [250, 'mcg', '1-2 times daily'],
+        'sermorelin': [200, 'mcg', 'before bed'],
+        'mazdutide': [3, 'mg', 'weekly'],
+        'survodutide': [2.4, 'mg', 'weekly'],
+        'klow': [50, 'mg', 'daily'],
+        'cagrisema': [10, 'mg', 'weekly'],
+        'cjcdacipa': [2, 'mg', 'weekly'],
+        'cjcipa': [250, 'mcg', 'daily'],
+        'glow': [70, 'mg', 'as directed'],
+        'hmg': [75, 'IU', 'every other day'],
+        'mgfnopeg': [200, 'mcg', 'post workout'],
+        'triptorelin': [100, 'mcg', 'monthly'],
+        'ace031': [1, 'mg', 'weekly'],
+        'myostatin': [100, 'mcg', 'weekly'],
+        'vesugen': [10, 'mg', 'daily'],
+        'cardiogen': [10, 'mg', 'daily'],
+        'vilon': [10, 'mg', 'daily'],
+        'thymogen': [10, 'mg', 'daily'],
+        'pancragen': [10, 'mg', 'daily'],
+        'livagen': [10, 'mg', 'daily'],
+        'vesilute': [10, 'mg', 'daily'],
+        'ovagen': [10, 'mg', 'daily'],
+        'hcg': [250, 'IU', 'twice weekly'],
+        'retacagri': [2, 'mg', 'weekly'],
+        'retatirz': [2, 'mg', 'weekly'],
+        'dulaglutide': [750, 'mcg', 'weekly'],
+        'p21': [500, 'mcg', 'daily'],
+    };
     const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     // Storage keys kept from the earlier web calculator so saved protocols carry over.
@@ -1274,9 +1357,71 @@
         if (p.unit === 'IU') notes.push('Measured in IU (international units)');
         if (p.id === 'custom') notes.push('★ = in the HPL Peptides catalogue. Sizes are typical; always check your vial label.');
         $('pepNote').textContent = notes.join(' · ');
+        renderProto();
         document.querySelectorAll('#waterChips .chip').forEach(c => c.classList.toggle('active', parseFloat(c.dataset.v) === num('waterVol')));
         document.querySelectorAll('#syringeChips .chip').forEach(c => c.classList.toggle('active', parseInt(c.dataset.v, 10) === state.syringe));
     }
+    // ---------- Reference protocols ----------
+    // How each published frequency is set up on the Plan tab. null = amount only, the schedule is left as it is.
+    function protoSchedule(freq) {
+        switch (freq) {
+            case 'daily': case 'daily (each peptide)': case 'daily (morning fasted)': case '1-2 times daily': return { freq: 'daily', times: ['08:00'] };
+            case 'twice daily': return { freq: 'daily', times: ['08:00', '20:00'] };
+            case 'before bed': return { freq: 'daily', times: ['22:00'] };
+            case 'every other day': return { freq: 'eod', times: ['08:00'] };
+            case 'weekly': return { freq: 'everyN', everyN: 7, times: ['08:00'] };
+            case 'twice weekly': return { freq: 'weekdays', weekdays: [1, 4], times: ['08:00'] };
+            case 'monthly': return { freq: 'everyN', everyN: 30, times: ['08:00'] };
+        }
+        return null;
+    }
+    function protoFor(p) {
+        const w = p && WPA_PROTOCOLS[p.id];
+        if (!w) return null;
+        const [amount, unit, freq] = w;
+        const each = /each peptide/.test(freq);
+        const count = each ? p.name.replace(/\s*\(.*?\)/g, '').split(' + ').length : 1;
+        const total = amount * count;
+        // Flag a blend whose published amount is a whole vial or more (likely the vial size, not a single dose).
+        const vialUnit = p.unit || 'mg';
+        const inVialUnit = unit === vialUnit ? total : unit === 'mcg' && vialUnit === 'mg' ? total / 1000 : unit === 'mg' && vialUnit === 'mcg' ? total * 1000 : null;
+        const wholeVial = !!p.blend && p.sizes.length > 0 && inVialUnit !== null && inVialUnit >= Math.min(...p.sizes);
+        return { amount, unit, freq, each, total, count, wholeVial, sched: protoSchedule(freq) };
+    }
+    function renderProto() {
+        const p = PRODUCTS.find(x => x.id === $('peptide').value);
+        const w = protoFor(p);
+        $('protoBox').classList.toggle('hidden', !w);
+        if (!w) return;
+        $('protoText').textContent = `${w.amount.toLocaleString()} ${w.unit}${w.each ? ' of each peptide' : ''} · ${w.freq.replace(/ \(each peptide\)/, '')}`;
+        const notes = [];
+        if (w.wholeVial) notes.push('⚠ This amount is a whole vial or more, so it may be the vial size rather than a dose. Check before using it.');
+        if (w.each) notes.push(`Use fills in ${w.total.toLocaleString()} ${w.unit} per dose (the blend total for ${w.count} peptides, assuming equal amounts).`);
+        if (!w.sched) notes.push('Use fills in the amount only; set the schedule on the Plan tab.');
+        else notes.push('Use fills in the amount and the schedule. No length is given: set it on the Plan tab.');
+        notes.push('As published by worldpeptideassociation.com. Not a recommendation.');
+        $('protoNote').textContent = notes.join(' ');
+    }
+    function applyProto() {
+        const p = PRODUCTS.find(x => x.id === $('peptide').value);
+        const w = protoFor(p);
+        if (!w) return;
+        $('dose').value = round(w.total, 3);
+        $('doseUnit').value = w.unit === 'IU' ? 'IU' : w.unit;
+        if (w.sched) {
+            $('freq').value = w.sched.freq;
+            if (w.sched.everyN) $('everyN').value = w.sched.everyN;
+            if (w.sched.weekdays) state.weekdays = w.sched.weekdays.slice();
+            if (w.sched.times) {
+                $('doseTimes').value = String(w.sched.times.length);
+                state.times = w.sched.times.concat(state.times).slice(0, 3);
+            }
+        }
+        syncChips(); syncVisibility(); renderTimes(); renderWeekdays(); renderCalc();
+        state.calMonth = null; buildSchedule(); saveDraft();
+        toast(w.sched ? 'Amount and schedule filled in' : 'Amount filled in');
+    }
+
     function syncVisibility() {
         const f = $('freq').value;
         $('everyNBlock').classList.toggle('hidden', f !== 'everyN');
@@ -1448,6 +1593,7 @@
             }
             syncChips(); renderCalc();
         });
+        $('protoUse').addEventListener('click', applyProto);
         $('vialUnit').addEventListener('change', () => { syncDoseUnits(); syncChips(); renderCalc(); });
         $('vialChips').addEventListener('click', e => {
             const c = e.target.closest('.chip'); if (!c) return;

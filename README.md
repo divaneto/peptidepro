@@ -10,8 +10,8 @@ An installable mobile app (PWA) for peptide reconstitution maths and dated proto
 |---|---|
 | **Calculator** | Peptide presets: 106 research peptides and blends in 12 categories (every powder-vial peptide on the World Peptide Association compound list plus the full HPL Peptides catalogue, marked ★), with common vial sizes as chips, IU support for HGH, HCG and HMG; no pens or cartridges; **WPA reference protocols** for 67 presets (amount and frequency as published by the World Peptide Association, with a Use button that fills in the amount and the Plan schedule; blends whose published amount is a whole vial are flagged); or custom vial size, bacteriostatic water, amount per dose (mcg/mg) and U-100 syringe size → units to draw, volume, concentration, mcg per unit, doses per vial, syringe diagram, warnings (over syringe capacity, under 2 units, between marks) |
 | **Plan** | Start date, 1–3 doses a day at set times, frequency (daily, every other day, every N days, chosen weekdays, 5 on / 2 off), duration in weeks/days/doses, on/off cycles, dose steps every N weeks up to a cap, "use vial within N days" limit → summary of dates, doses, total amount and vials |
-| **Doses** | Next-dose card with *Mark done*, progress, month calendar, full dose list with tick-offs, new-vial and dose-step markers, export to calendar (.ics with 10-minute reminders) or CSV, using the phone's share sheet where available |
-| **Protocols** | Save, open, duplicate and delete protocols; install instructions |
+| **Doses** | **My plans** switcher: *All plans* shows every peptide in My plans day by day (one colour per plan, dots on the calendar), or tap one plan to see it alone; next-dose card with *Mark done*, progress, month calendar, full dose list with tick-offs, new-vial and dose-step markers, export to calendar (.ics with 10-minute reminders) or CSV, using the phone's share sheet where available |
+| **Protocols** | Save any number of protocols (*Save changes* updates the open one; a new name or peptide, or *Save as new*, adds a separate one), open, duplicate, delete, and add to or remove from My plans; install instructions |
 
 The HPL Peptides logo sits in the top-left corner of every screen.
 
@@ -49,7 +49,7 @@ After the first visit it works offline. When you change `index.html` or the imag
 The same `index.html` is packaged as native iPhone and Android apps with [Capacitor](https://capacitorjs.com)
 (app id `ie.hplpeptides.calculator`, name **HPL Peptides**). The store apps add:
 
-- **Dose reminders**: a notification at each dose time of the open protocol, on the Doses screen (next 60 doses; logged doses are skipped; topped up each time the app opens).
+- **Dose reminders**: a notification at each dose time for every plan in My plans, on the Doses screen (next 60 doses in total; logged doses are skipped; topped up each time the app opens).
 - Native sharing of the calendar (.ics) and CSV exports.
 - Status bar colours that follow the Dark / Light background.
 - Works fully offline; the web files are bundled in the app.

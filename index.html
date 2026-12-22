@@ -241,6 +241,14 @@
         .switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: var(--transition); }
         .switch input:checked + i { background: var(--accent); }
         .switch input:checked + i::after { transform: translateX(18px); }
+        .plan-switch { flex-wrap: wrap; overflow: visible; }
+        .plan-switch .chip { display: inline-flex; align-items: center; gap: 6px; }
+        .pdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+        .dr-plan { display: flex; align-items: center; gap: 6px; color: var(--heading); font-weight: 600; font-size: 0.92rem; }
+        .day-sep.is-today { color: var(--accent); }
+        .day .dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; min-height: 7px; }
+        .day .dots .pdot { width: 6px; height: 6px; }
+        .btn.on { border-color: var(--accent); color: var(--accent); }
         .proto { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--accent-glow); background: rgba(155, 107, 240, 0.08); font-size: 0.85rem; }
         .proto .row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .proto .muted { font-size: 0.75rem; margin-top: 4px; }
@@ -510,18 +518,25 @@
 
             <div class="btn-row">
                 <button class="btn primary" id="saveProtocol">💾 Save</button>
-                <button class="btn" id="viewDoses">View doses →</button>
+                <button class="btn hidden" id="saveAsNew">＋ Save as new</button>
             </div>
+            <div class="muted" id="saveHint" style="margin-top:6px"></div>
             <div class="btn-row" style="margin-top:8px">
                 <button class="btn" id="newProtocol">＋ New protocol</button>
+                <button class="btn" id="viewDoses">View doses →</button>
             </div>
         </section>
 
         <!-- ============ DOSES ============ -->
         <section class="screen" id="screen-doses" data-title="Doses">
+            <div class="card hidden" id="planCard">
+                <h2>My plans</h2>
+                <div class="sub" id="planSub">Show every plan together, or one at a time.</div>
+                <div class="chips plan-switch" id="planSwitch"></div>
+            </div>
             <div class="card hidden" id="remindCard">
                 <h2>Dose reminders</h2>
-                <div class="sub">A notification at each dose time of the open protocol, for the next 60 doses. Doses you log are skipped.</div>
+                <div class="sub">A notification at each dose time for every plan in My plans (the next 60 doses in total). Doses you log are skipped.</div>
                 <label class="toggle">Remind me <span class="switch"><input type="checkbox" id="remindOn"><i></i></span></label>
                 <div class="muted" id="remindStatus" style="margin-top:6px"></div>
             </div>
@@ -551,6 +566,7 @@
                     <span><i style="background:rgba(32,201,151,0.45)"></i>Logged</span>
                     <span><i style="background:transparent"></i>Off day</span>
                     <span>🧪 New vial</span>
+                    <span class="hidden" id="dotLegend">● One dot per plan</span>
                 </div>
             </div>
 
@@ -848,7 +864,9 @@
         times: ['08:00', '20:00', '14:00'],
         log: {},
         calMonth: null,
-        cycles: 1
+        cycles: 1,
+        view: 'current',   // Doses screen: 'current' = the open protocol, 'all' = every plan in My plans
+        entries: []        // doses on the Doses screen, across the plans in view
     };
     let schedule = [];
 
@@ -871,6 +889,7 @@
         return x >= 1000 ? round(x / 1000, 3) + ' mg' : round(x, 1) + ' mcg';
     }
     function toMcg(v, unit) { return unit === 'mg' ? v * 1000 : v; }
+    function fmtAmt(x, iu) { return iu ? round(x, 1).toLocaleString() + ' IU' : x >= 1000 ? round(x / 1000, 3) + ' mg' : round(x, 1) + ' mcg'; }
     function baseLabel() { return isIU() ? 'IU' : 'mcg'; }
     function syncDoseUnits() {
         const sel = $('doseUnit');
@@ -1060,6 +1079,122 @@
         queueReminders();
     }
 
+    // ---------- My plans (several protocols at once) ----------
+    const PLAN_COLORS = ['#9b6bf0', '#20c997', '#fcc419', '#4dabf7', '#ff8787', '#f783ac', '#ffa94d', '#63e6be'];
+    function isActive(p) { return p.active !== false; }
+    function pepLabel(p) { const pep = PRODUCTS.find(x => x.id === p.peptide); return pep && pep.id !== 'custom' ? pep.name.replace(/\s*\(.*?\)/g, '') : ''; }
+    function planTitle(p) { return p.name || pepLabel(p) || 'Protocol'; }
+    // The reconstitution maths for a saved protocol (calc() reads the open one from the screen).
+    function calcFor(p) {
+        const iu = p.vialUnit === 'IU';
+        const vialMcg = iu ? p.vialAmount : p.vialAmount * 1000;
+        const doseMcg = iu ? p.dose : toMcg(p.dose, p.doseUnit);
+        const r = { valid: false, vialMcg, water: p.waterVol, doseMcg };
+        if (!(vialMcg > 0 && p.waterVol > 0 && doseMcg > 0)) return r;
+        r.valid = true; r.concPerMl = vialMcg / p.waterVol; r.units = doseMcg / r.concPerMl * 100;
+        return r;
+    }
+    function planColor(list, id) { const i = list.findIndex(x => x.id === id); return PLAN_COLORS[(i < 0 ? list.length : i) % PLAN_COLORS.length]; }
+    function livePlan(list) { return { p: readProtocol(), sched: schedule, log: state.log, color: planColor(list, state.id) }; }
+    // Plans shown on the Doses screen. The open protocol always uses what is on screen, saved or not.
+    function plansInView() {
+        const list = loadAll();
+        if (state.view !== 'all') return [livePlan(list)];
+        return list.filter(isActive).map(sp => sp.id === state.id ? livePlan(list)
+            : { p: sp, sched: generate(sp, calcFor(sp)), log: sp.log || {}, color: planColor(list, sp.id) });
+    }
+    // Plans that get reminders: every plan in My plans, or the open protocol when none is saved.
+    function plansForReminders() {
+        const list = loadAll();
+        const act = list.filter(isActive);
+        if (!act.length) return [livePlan(list)];
+        return act.map(sp => sp.id === state.id ? livePlan(list) : { p: sp, sched: generate(sp, calcFor(sp)), log: sp.log || {}, color: planColor(list, sp.id) });
+    }
+    function doseEntries(plans) {
+        const out = [];
+        plans.forEach(pl => {
+            const iu = pl.p.vialUnit === 'IU';
+            pl.sched.forEach((d, i) => out.push(Object.assign({}, d, { pid: pl.p.id || '', title: planTitle(pl.p), color: pl.color, iu, n: i + 1, total: pl.sched.length, done: !!pl.log[d.key], plan: pl })));
+        });
+        return out.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : a.title.localeCompare(b.title));
+    }
+    function setLogged(pid, key, on) {
+        if (!pid || pid === state.id) {
+            if (on) state.log[key] = true; else delete state.log[key];
+            persistLog();
+        } else {
+            const list = loadAll();
+            const it = list.find(x => x.id === pid);
+            if (!it) return;
+            it.log = it.log || {};
+            if (on) it.log[key] = true; else delete it.log[key];
+            saveAll(list);
+        }
+        renderProtocol(readProtocol(), calc());
+    }
+    function renderPlanSwitch() {
+        const list = loadAll();
+        const act = list.filter(isActive);
+        $('planCard').classList.toggle('hidden', !list.length);
+        if (!list.length) return;
+        const chip = (on, attrs, dot, label) => `<button class="chip ${on ? 'active' : ''}" ${attrs}>${dot ? `<span class="pdot" style="background:${dot}"></span>` : ''}${escapeHtml(label)}</button>`;
+        let html = act.length ? chip(state.view === 'all', 'data-plan="all"', '', `All plans (${act.length})`) : '';
+        html += act.map(p => chip(state.view !== 'all' && state.id === p.id, `data-plan="${p.id}"`, planColor(list, p.id), planTitle(p))).join('');
+        if (!state.id) html += chip(state.view !== 'all', 'data-plan="open"', '', 'Unsaved plan');
+        else if (!act.some(p => p.id === state.id)) {
+            const op = list.find(p => p.id === state.id);
+            if (op) html += chip(state.view !== 'all', `data-plan="${op.id}"`, planColor(list, op.id), planTitle(op) + ' (not in My plans)');
+        }
+        $('planSwitch').innerHTML = html;
+        $('planSub').textContent = act.length
+            ? (state.view === 'all' ? `Showing all ${act.length} plan${act.length > 1 ? 's' : ''} together. Tap one to see it alone.` : 'Tap “All plans” to see every peptide day by day.')
+            : 'No plans are switched on. Turn them on in Protocols.';
+    }
+    function renderDoses() {
+        const all = state.view === 'all';
+        const E = doseEntries(plansInView());
+        state.entries = E;
+        renderPlanSwitch();
+        const t = today();
+        let due = 0;
+        if (E.length) {
+            const next = E.find(d => !d.done && d.date >= t) || E.find(d => !d.done);
+            if (next) {
+                const diff = dayDiff(t, next.date);
+                const when = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff < 0 ? `${-diff} day${diff === -1 ? '' : 's'} overdue` : `In ${diff} days`;
+                $('nextLabel').textContent = 'Next dose · ' + when;
+                $('nextDate').textContent = fmtLong(next.date) + ' · ' + next.time;
+                $('nextDetail').textContent = (all ? next.title + ' · ' : '') + `${fmtAmt(next.doseMcg, next.iu)} · Vial ${next.vialNo}` + (next.newVial ? ' · reconstitute new vial' : '');
+                $('nextUnits').textContent = round(next.units, 1) + 'u';
+                $('markNext').disabled = false;
+                $('markNext').dataset.key = next.key;
+                $('markNext').dataset.pid = next.pid;
+            } else {
+                $('nextLabel').textContent = all ? 'All plans complete' : 'Protocol complete';
+                $('nextDate').textContent = 'All doses logged 🎉';
+                $('nextDetail').textContent = '';
+                $('nextUnits').textContent = '';
+                $('markNext').disabled = true;
+            }
+            const done = E.filter(d => d.done).length;
+            const pct = Math.round(done / E.length * 100);
+            $('progressBar').style.width = pct + '%';
+            $('progressText').textContent = `${done} of ${E.length} doses logged (${pct}%)` + (all ? ' across all plans' : '');
+            due = E.filter(d => !d.done && d.date <= t).length;
+        } else {
+            $('nextLabel').textContent = 'Next dose';
+            $('nextDate').textContent = 'No schedule yet';
+            $('nextDetail').textContent = all ? 'No plan in My plans has doses yet.' : 'Set up a protocol on the Plan tab.';
+            $('nextUnits').textContent = '';
+            $('progressBar').style.width = '0';
+            $('progressText').textContent = '';
+            $('markNext').disabled = true;
+        }
+        $('dueBadge').textContent = due ? (due > 99 ? '99+' : due) : '';
+        renderDoseList();
+        renderCalendar();
+    }
+
     function renderProtocol(p, r) {
         const alerts = [];
         const t = today();
@@ -1074,7 +1209,6 @@
         const pep = PRODUCTS.find(x => x.id === p.peptide);
         $('schedSub').textContent = (pep && pep.id !== 'custom' ? pep.name + ' · ' : '') + `${p.vialAmount} ${p.vialUnit || 'mg'} in ${p.waterVol} mL · ${describeFreq(p)}`;
 
-        let due = 0;
         if (schedule.length) {
             const first = schedule[0].date, last = schedule[schedule.length - 1].date;
             const total = schedule.reduce((s, d) => s + d.doseMcg, 0);
@@ -1084,43 +1218,14 @@
                 ['Doses', schedule.length], ['Total', fmtAmount(total)], ['Vials', schedule[schedule.length - 1].vialNo]
             ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
 
-            const next = schedule.find(d => !state.log[d.key] && d.date >= t) || schedule.find(d => !state.log[d.key]);
-            if (next) {
-                const diff = dayDiff(t, next.date);
-                const when = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff < 0 ? `${-diff} day${diff === -1 ? '' : 's'} overdue` : `In ${diff} days`;
-                $('nextLabel').textContent = 'Next dose · ' + when;
-                $('nextDate').textContent = fmtLong(next.date) + ' · ' + next.time;
-                $('nextDetail').textContent = `${fmtAmount(next.doseMcg)} · Vial ${next.vialNo}` + (next.newVial ? ' · reconstitute new vial' : '');
-                $('nextUnits').textContent = round(next.units, 1) + 'u';
-                $('markNext').disabled = false;
-                $('markNext').dataset.key = next.key;
-            } else {
-                $('nextLabel').textContent = 'Protocol complete';
-                $('nextDate').textContent = 'All doses logged 🎉';
-                $('nextDetail').textContent = '';
-                $('nextUnits').textContent = '';
-                $('markNext').disabled = true;
-            }
-            const pct = Math.round(done / schedule.length * 100);
-            $('progressBar').style.width = pct + '%';
-            $('progressText').textContent = `${done} of ${schedule.length} doses logged (${pct}%)`;
             const missed = schedule.filter(d => !state.log[d.key] && d.date < t).length;
             if (missed) alerts.push(['warn', `${missed} past dose${missed > 1 ? 's are' : ' is'} not logged.`]);
-            due = schedule.filter(d => !state.log[d.key] && d.date <= t).length;
         } else {
             $('summary').innerHTML = '';
-            $('nextLabel').textContent = 'Next dose';
-            $('nextDate').textContent = 'No schedule yet';
-            $('nextDetail').textContent = 'Set up a protocol on the Plan tab.';
-            $('nextUnits').textContent = '';
-            $('progressBar').style.width = '0';
-            $('progressText').textContent = '';
-            $('markNext').disabled = true;
         }
-        $('dueBadge').textContent = due ? (due > 99 ? '99+' : due) : '';
         $('protoAlerts').innerHTML = alerts.map(a => `<div class="alert ${a[0]}">${a[1]}</div>`).join('');
-        renderDoseList();
-        renderCalendar();
+        renderSaveState();
+        renderDoses();
     }
 
     function describeFreq(p) {
@@ -1140,66 +1245,130 @@
     }
 
     function renderDoseList() {
+        const E = state.entries, all = state.view === 'all';
         const t = today();
-        let html = '', lastWeek = null, lastCycle = null;
-        schedule.forEach((d, i) => {
-            if (state.cycles > 1 && d.cycle !== lastCycle) { lastCycle = d.cycle; lastWeek = null; }
-            const wk = Math.floor(dayDiff(schedule[0].date, d.date) / 7) + 1;
-            if (wk !== lastWeek) {
-                html += `<div class="week-sep">${state.cycles > 1 ? 'Cycle ' + d.cycle + ' · ' : ''}Week ${wk} · ${fmtShort(d.date)}</div>`;
-                lastWeek = wk;
+        let html = '', lastSep = null, lastCycle = null;
+        E.forEach(d => {
+            let sep;
+            if (all) {
+                const diff = dayDiff(t, d.date);
+                sep = (diff === 0 ? 'Today · ' : diff === 1 ? 'Tomorrow · ' : '') + fmtLong(d.date);
+                if (sep !== lastSep) html += `<div class="week-sep day-sep ${diff === 0 ? 'is-today' : ''}">${sep}</div>`;
+            } else {
+                if (state.cycles > 1 && d.cycle !== lastCycle) { lastCycle = d.cycle; lastSep = null; }
+                const wk = Math.floor(dayDiff(E[0].date, d.date) / 7) + 1;
+                sep = (state.cycles > 1 ? 'Cycle ' + d.cycle + ' · ' : '') + 'Week ' + wk;
+                if (sep !== lastSep) html += `<div class="week-sep">${sep} · ${fmtShort(d.date)}</div>`;
             }
-            const done = !!state.log[d.key];
-            const cls = ['dose-row', d.date < t ? 'past' : '', done ? 'done' : '', dayDiff(d.date, t) === 0 ? 'is-today' : ''].join(' ');
+            lastSep = sep;
+            const cls = ['dose-row', d.date < t ? 'past' : '', d.done ? 'done' : '', dayDiff(d.date, t) === 0 ? 'is-today' : ''].join(' ');
             const tags = [];
             if (d.stepped) tags.push('<span class="tag up">▲ Dose step</span>');
             if (d.newVial) tags.push(`<span class="tag new">🧪 New vial ${d.vialNo}</span>`);
+            const head = all
+                ? `<div class="dr-plan"><span class="pdot" style="background:${d.color}"></span>${escapeHtml(d.title)} · ${d.time}</div>`
+                : `<div class="dr-date">${fmtLong(d.date)} · ${d.time}</div>`;
             html += `<div class="${cls}">
-                <label class="chk"><input type="checkbox" data-key="${d.key}" ${done ? 'checked' : ''} aria-label="Logged dose ${i + 1}"><i></i></label>
+                <label class="chk"><input type="checkbox" data-key="${d.key}" data-pid="${d.pid}" ${d.done ? 'checked' : ''} aria-label="Logged ${escapeHtml(d.title)} dose ${d.n}"><i></i></label>
                 <div class="dr-main">
-                    <div class="dr-date">${fmtLong(d.date)} · ${d.time}</div>
-                    <div class="dr-sub">#${i + 1} · Vial ${d.vialNo} · ${fmtAmount(d.vialLeft)} left${d.notes.length ? ' · ' + d.notes.join(', ') : ''}</div>
+                    ${head}
+                    <div class="dr-sub">#${d.n} of ${d.total} · Vial ${d.vialNo} · ${fmtAmt(d.vialLeft, d.iu)} left${d.notes.length ? ' · ' + d.notes.join(', ') : ''}</div>
                     ${tags.join('')}
                 </div>
-                <div class="dr-amt"><b>${round(d.units, 1)} u</b><small>${fmtAmount(d.doseMcg)}</small></div>
+                <div class="dr-amt"><b>${round(d.units, 1)} u</b><small>${fmtAmt(d.doseMcg, d.iu)}</small></div>
             </div>`;
         });
         $('doseList').innerHTML = html || '<div class="empty">No doses scheduled yet.</div>';
+        if (all) { const el = $('doseList').querySelector('.day-sep.is-today'); if (el) el.dataset.today = '1'; }
     }
 
     function renderCalendar() {
         if (!state.calMonth) {
             const t = today();
-            const base = schedule.length ? (schedule[0].date <= t && schedule[schedule.length - 1].date >= t ? t : schedule[0].date) : t;
+            const E = state.entries;
+            const base = E.length ? (E[0].date <= t && E[E.length - 1].date >= t ? t : E[0].date) : t;
             state.calMonth = new Date(base.getFullYear(), base.getMonth(), 1);
         }
         const m = state.calMonth;
         $('calTitle').textContent = MONTHS[m.getMonth()] + ' ' + m.getFullYear();
+        const E = state.entries, all = state.view === 'all';
         const byDay = {};
-        schedule.forEach(d => { (byDay[fmtISO(d.date)] = byDay[fmtISO(d.date)] || []).push(d); });
+        E.forEach(d => { (byDay[fmtISO(d.date)] = byDay[fmtISO(d.date)] || []).push(d); });
         const gridStart = addDays(m, -((m.getDay() + 6) % 7)); // Monday first
         const t = today();
-        const startD = schedule.length ? schedule[0].date : null;
-        const endD = schedule.length ? schedule[schedule.length - 1].date : null;
+        const startD = E.length ? E[0].date : null;
+        const endD = E.length ? E[E.length - 1].date : null;
         let html = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<div class="dow">${d}</div>`).join('');
         for (let i = 0; i < 42; i++) {
             const d = addDays(gridStart, i);
             const doses = byDay[fmtISO(d)] || [];
-            const allDone = doses.length && doses.every(x => state.log[x.key]);
+            const allDone = doses.length && doses.every(x => x.done);
             let cls = 'day';
             if (d.getMonth() !== m.getMonth()) cls += ' out';
             if (dayDiff(d, t) === 0) cls += ' today';
             if (doses.length) cls += allDone ? ' done' : ' dose';
             else if (startD && d >= startD && d <= endD) cls += ' off';
-            const units = doses.length ? (doses.length > 1 ? doses.length + '×' : round(doses[0].units, 1) + 'u') : '';
-            html += `<div class="${cls}"><span class="n">${d.getDate()}</span>${doses.some(x => x.newVial) ? '<span class="vial">🧪</span>' : ''}<span class="u">${allDone ? '✓' : units}</span></div>`;
+            let mark;
+            if (all) {
+                const colors = [...new Set(doses.map(x => x.color))];
+                mark = doses.length ? `<span class="dots">${colors.map(c => `<span class="pdot" style="background:${c}"></span>`).join('')}</span>` : '<span class="u"></span>';
+            } else {
+                const units = doses.length ? (doses.length > 1 ? doses.length + '×' : round(doses[0].units, 1) + 'u') : '';
+                mark = `<span class="u">${allDone ? '✓' : units}</span>`;
+            }
+            html += `<div class="${cls}"><span class="n">${d.getDate()}</span>${doses.some(x => x.newVial) ? '<span class="vial">🧪</span>' : ''}${mark}</div>`;
         }
         $('calendar').innerHTML = html;
+        $('dotLegend').classList.toggle('hidden', !all);
     }
 
     // ---------- Persistence ----------
     function loadAll() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch (e) { return []; } }
-    function saveAll(list) { localStorage.setItem(STORE_KEY, JSON.stringify(list)); renderSaved(); }
+    function saveAll(list) { localStorage.setItem(STORE_KEY, JSON.stringify(list)); renderSaved(); queueReminders(); }
+    const VIEW_KEY = 'hpl_dose_view';
+    function setView(v) { state.view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignore */ } }
+    function newId() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+    // Save: updates the open protocol, unless its name or peptide changed or "Save as new" was tapped:
+    // then it is saved as a separate protocol and the one saved before stays as it was.
+    function saveCurrent(asNew) {
+        const p = readProtocol();
+        if (!p.name) { $('pName').focus(); return toast('Give the protocol a name first.'); }
+        const list = loadAll();
+        const i = state.id ? list.findIndex(x => x.id === state.id) : -1;
+        const old = i >= 0 ? list[i] : null;
+        if (old && !asNew && old.name === p.name && old.peptide === p.peptide) {
+            p.active = old.active;
+            list[i] = p;
+            saveAll(list); saveDraft();
+            toast(`Updated “${p.name}”`);
+        } else {
+            if (old) {
+                // A different protocol: start its own dose log, and keep the name unique.
+                p.log = {}; state.log = {};
+                let name = p.name, n = 2;
+                while (list.some(x => x.name === name)) name = `${p.name} (${n++})`;
+                p.name = name; $('pName').value = name;
+            }
+            p.id = state.id = newId();
+            p.active = true;
+            list.push(p);
+            saveAll(list); saveDraft();
+            toast(old ? `Saved “${p.name}” as a new protocol. “${old.name}” is kept.` : `Saved “${p.name}”`);
+        }
+        buildSchedule();
+    }
+    function renderSaveState() {
+        const list = loadAll();
+        const old = state.id ? list.find(x => x.id === state.id) : null;
+        $('saveAsNew').classList.toggle('hidden', !old);
+        const name = $('pName').value.trim();
+        if (!old) { $('saveProtocol').textContent = '💾 Save'; $('saveHint').textContent = list.length ? `You have ${list.length} saved protocol${list.length > 1 ? 's' : ''}. This one will be added to them.` : ''; return; }
+        const separate = old.name !== name || old.peptide !== $('peptide').value;
+        $('saveProtocol').textContent = separate ? '💾 Save as new' : '💾 Save changes';
+        $('saveHint').textContent = separate
+            ? `The name or peptide is different, so this is saved as a new protocol. “${old.name}” stays as it is.`
+            : `Editing “${old.name}”. Save changes updates it; Save as new keeps both.`;
+    }
     function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(readProtocol())); } catch (e) { /* storage full or blocked */ } }
 
     function persistLog() {
@@ -1255,10 +1424,11 @@
         $('savedList').innerHTML = list.map(p => {
             const pep = PRODUCTS.find(x => x.id === p.peptide);
             return `<div class="saved-item">
-                <strong>${escapeHtml(p.name || 'Untitled protocol')}</strong>${state.id === p.id ? ' <span class="tag open">open</span>' : ''}
+                <strong><span class="pdot" style="background:${planColor(list, p.id)}"></span> ${escapeHtml(p.name || 'Untitled protocol')}</strong>${state.id === p.id ? ' <span class="tag open">open</span>' : ''}
                 <div class="meta">${pep && pep.id !== 'custom' ? escapeHtml(pep.name) + ' · ' : ''}starts ${p.startDate ? fmtLong(parseDate(p.startDate)) : '—'} · ${escapeHtml(describeFreq(p))} · ${Object.keys(p.log || {}).length} logged</div>
                 <div class="btn-row">
                     <button class="btn sm primary" data-open="${p.id}">Open</button>
+                    <button class="btn sm ${isActive(p) ? 'on' : ''}" data-act="${p.id}" aria-pressed="${isActive(p)}">${isActive(p) ? '✓ In My plans' : 'Add to My plans'}</button>
                     <button class="btn sm" data-dup="${p.id}">Duplicate</button>
                     <button class="btn sm danger" data-del="${p.id}">Delete</button>
                 </div>
@@ -1305,34 +1475,37 @@
     }
 
     function exportIcs() {
-        if (!schedule.length) return toast('Nothing to export yet.');
-        const p = readProtocol();
-        const title = p.name || (PRODUCTS.find(x => x.id === p.peptide) || {}).name || 'Peptide protocol';
+        const E = state.entries;
+        if (!E.length) return toast('Nothing to export yet.');
         const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
         const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HPL Peptides//Peptide Calculator//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-        schedule.forEach((d, i) => {
+        E.forEach((d, i) => {
+            const p = d.plan.p;
             const ds = fmtISO(d.date).replace(/-/g, '');
             const tm = d.time.replace(':', '') + '00';
             const [hh, mm] = d.time.split(':').map(Number);
             const end = new Date(d.date); end.setHours(hh, mm + 15);
             const de = fmtISO(end).replace(/-/g, '') + 'T' + String(end.getHours()).padStart(2, '0') + String(end.getMinutes()).padStart(2, '0') + '00';
-            let desc = `Dose ${i + 1} of ${schedule.length}: ${fmtAmount(d.doseMcg)} = ${round(d.units, 1)} units (${round(d.units / 100, 3)} mL) on a ${state.syringe}-unit U-100 syringe. Vial ${d.vialNo}.`;
+            let desc = `Dose ${d.n} of ${d.total}: ${fmtAmt(d.doseMcg, d.iu)} = ${round(d.units, 1)} units (${round(d.units / 100, 3)} mL) on a ${p.syringe || 100}-unit U-100 syringe. Vial ${d.vialNo}.`;
             if (d.newVial) desc += ` Reconstitute a new vial: ${p.vialAmount} ${p.vialUnit || 'mg'} + ${p.waterVol} mL bacteriostatic water.`;
-            lines.push('BEGIN:VEVENT', `UID:${ds}T${tm}-${i}-${slug()}@hplpeptides.ie`, `DTSTAMP:${stamp}`, `DTSTART:${ds}T${tm}`, `DTEND:${de}`,
-                icsFold('SUMMARY:' + icsEscape(`${d.newVial ? '🧪 ' : ''}${title}: ${round(d.units, 1)} u`)),
+            const uidBase = (d.pid || 'open') + '-' + d.n;
+            lines.push('BEGIN:VEVENT', `UID:${ds}T${tm}-${uidBase}@hplpeptides.ie`, `DTSTAMP:${stamp}`, `DTSTART:${ds}T${tm}`, `DTEND:${de}`,
+                icsFold('SUMMARY:' + icsEscape(`${d.newVial ? '🧪 ' : ''}${d.title}: ${round(d.units, 1)} u`)),
                 icsFold('DESCRIPTION:' + icsEscape(desc)),
-                'BEGIN:VALARM', 'ACTION:DISPLAY', icsFold('DESCRIPTION:' + icsEscape(title)), 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT');
+                'BEGIN:VALARM', 'ACTION:DISPLAY', icsFold('DESCRIPTION:' + icsEscape(d.title)), 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT');
         });
         lines.push('END:VCALENDAR');
-        shareOrDownload(slug() + '.ics', lines.join('\r\n'), 'text/calendar');
+        shareOrDownload(exportName() + '.ics', lines.join('\r\n'), 'text/calendar');
     }
 
     function exportCsv() {
-        if (!schedule.length) return toast('Nothing to export yet.');
-        const rows = [['#', 'Date', 'Time', 'Weekday', 'Cycle', `Amount (${baseLabel()})`, 'Units', 'Volume (mL)', 'Vial', `Left in vial (${baseLabel()})`, 'New vial', 'Logged']];
-        schedule.forEach((d, i) => rows.push([i + 1, fmtISO(d.date), d.time, DOW[d.date.getDay()], d.cycle, round(d.doseMcg, 2), round(d.units, 2), round(d.units / 100, 4), d.vialNo, round(d.vialLeft, 2), d.newVial ? 'yes' : '', state.log[d.key] ? 'yes' : '']));
-        shareOrDownload(slug() + '.csv', rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\n'), 'text/csv');
+        const E = state.entries;
+        if (!E.length) return toast('Nothing to export yet.');
+        const rows = [['Plan', '#', 'Date', 'Time', 'Weekday', 'Cycle', 'Amount', 'Unit', 'Units (U-100)', 'Volume (mL)', 'Vial', 'Left in vial', 'New vial', 'Logged']];
+        E.forEach(d => rows.push([d.title, d.n, fmtISO(d.date), d.time, DOW[d.date.getDay()], d.cycle, round(d.doseMcg, 2), d.iu ? 'IU' : 'mcg', round(d.units, 2), round(d.units / 100, 4), d.vialNo, round(d.vialLeft, 2), d.newVial ? 'yes' : '', d.done ? 'yes' : '']));
+        shareOrDownload(exportName() + '.csv', rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(',')).join('\n'), 'text/csv');
     }
+    function exportName() { return state.view === 'all' ? 'my-peptide-plans' : slug(); }
 
     // ---------- UI ----------
     function toast(msg) {
@@ -1516,28 +1689,27 @@
             if (!interactive && LN.checkExactNotificationSetting) {
                 try { exact = (await LN.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (e) { /* iOS */ }
             }
-            const p = readProtocol();
-            const title = p.name || (PRODUCTS.find(x => x.id === p.peptide) || {}).name || 'Peptide protocol';
             const now = Date.now();
-            const due = schedule.map((d, i) => {
+            const due = doseEntries(plansForReminders()).map(d => {
                 const [hh, mm] = d.time.split(':').map(Number);
                 const at = new Date(d.date); at.setHours(hh, mm, 0, 0);
-                return { d, i, at };
-            }).filter(x => x.at.getTime() > now + 30000 && !state.log[x.d.key]).slice(0, REMIND_MAX);
+                return { d, at };
+            }).filter(x => x.at.getTime() > now + 30000 && !x.d.done).slice(0, REMIND_MAX);
             if (due.length) {
                 await LN.schedule({
-                    notifications: due.map(({ d, i, at }) => ({
-                        id: i + 1,
-                        title: `${title}: ${round(d.units, 1)} units`,
-                        body: `Dose ${i + 1} of ${schedule.length} · ${fmtAmount(d.doseMcg)} · Vial ${d.vialNo}` + (d.newVial ? ' · reconstitute a new vial' : ''),
+                    notifications: due.map(({ d, at }, j) => ({
+                        id: j + 1,
+                        title: `${d.title}: ${round(d.units, 1)} units`,
+                        body: `Dose ${d.n} of ${d.total} · ${fmtAmt(d.doseMcg, d.iu)} · Vial ${d.vialNo}` + (d.newVial ? ' · reconstitute a new vial' : ''),
                         schedule: { at, allowWhileIdle: true },
                         isExactNotification: exact
                     }))
                 });
             }
             const last = due[due.length - 1];
+            const nPlans = new Set(due.map(x => x.d.pid || 'open')).size;
             $('remindStatus').textContent = due.length
-                ? `${due.length} reminder${due.length === 1 ? '' : 's'} set, up to ${fmtLong(last.at)}. Open the app to set more.`
+                ? `${due.length} reminder${due.length === 1 ? '' : 's'} set for ${nPlans} plan${nPlans === 1 ? '' : 's'}, up to ${fmtLong(last.at)}. Open the app to set more.`
                 : 'No upcoming doses to remind you about.';
         } catch (e) {
             $('remindStatus').textContent = 'Reminders could not be set.';
@@ -1604,7 +1776,18 @@
         $('waterChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $('waterVol').value = c.dataset.v; syncChips(); renderCalc(); });
         $('syringeChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; state.syringe = parseInt(c.dataset.v, 10); syncChips(); renderCalc(); });
         $('toProtocol').addEventListener('click', () => switchTab('plan'));
-        $('viewDoses').addEventListener('click', () => switchTab('doses'));
+        $('viewDoses').addEventListener('click', () => { setView('current'); renderDoses(); switchTab('doses'); });
+        $('planSwitch').addEventListener('click', e => {
+            const c = e.target.closest('.chip'); if (!c) return;
+            const v = c.dataset.plan;
+            if (v === 'all') { setView('all'); state.calMonth = null; renderDoses(); return; }
+            setView('current');
+            if (v !== 'open' && v !== state.id) {
+                const p = loadAll().find(x => x.id === v);
+                if (p) { applyProtocol(p); return; }
+            }
+            state.calMonth = null; renderDoses();
+        });
 
         ['pName', 'everyN', 'durationVal', 'offWeeks', 'cycles', 'titStep', 'titEvery', 'titMax', 'discardDays'].forEach(id =>
             $(id).addEventListener('input', () => { syncVisibility(); buildSchedule(); saveDraft(); }));
@@ -1625,12 +1808,11 @@
 
         $('doseList').addEventListener('change', e => {
             const k = e.target.dataset.key; if (!k) return;
-            if (e.target.checked) state.log[k] = true; else delete state.log[k];
-            persistLog(); renderProtocol(readProtocol(), calc());
+            setLogged(e.target.dataset.pid, k, e.target.checked);
         });
         $('markNext').addEventListener('click', () => {
             const k = $('markNext').dataset.key; if (!k) return;
-            state.log[k] = true; persistLog(); renderProtocol(readProtocol(), calc());
+            setLogged($('markNext').dataset.pid, k, true);
             if (navigator.vibrate) navigator.vibrate(15);
             toast('Dose logged ✓');
         });
@@ -1639,29 +1821,24 @@
         $('exportIcs').addEventListener('click', exportIcs);
         $('exportCsv').addEventListener('click', exportCsv);
 
-        $('saveProtocol').addEventListener('click', () => {
-            const p = readProtocol();
-            if (!p.name) { $('pName').focus(); return toast('Give the protocol a name first.'); }
-            const list = loadAll();
-            const i = state.id ? list.findIndex(x => x.id === state.id) : -1;
-            if (i >= 0) list[i] = p;
-            else { p.id = state.id = 'p' + Date.now().toString(36); list.push(p); }
-            saveAll(list); saveDraft();
-            toast('Protocol saved');
-        });
-        $('newProtocol').addEventListener('click', () => { applyProtocol({ startDate: fmtISO(today()) }); switchTab('calc'); toast('New protocol'); });
+        $('saveProtocol').addEventListener('click', () => saveCurrent(false));
+        $('saveAsNew').addEventListener('click', () => saveCurrent(true));
+        $('newProtocol').addEventListener('click', () => { setView('current'); applyProtocol({ startDate: fmtISO(today()) }); switchTab('calc'); toast('New protocol'); });
 
         $('savedList').addEventListener('click', e => {
             const b = e.target.closest('button'); if (!b) return;
             const list = loadAll();
             if (b.dataset.open) {
                 const p = list.find(x => x.id === b.dataset.open);
-                if (p) { applyProtocol(p); switchTab('doses'); }
+                if (p) { setView('current'); applyProtocol(p); switchTab('doses'); }
+            } else if (b.dataset.act) {
+                const p = list.find(x => x.id === b.dataset.act);
+                if (p) { p.active = !isActive(p); saveAll(list); renderDoses(); toast(p.active ? `“${planTitle(p)}” added to My plans` : `“${planTitle(p)}” removed from My plans`); }
             } else if (b.dataset.dup) {
                 const p = list.find(x => x.id === b.dataset.dup);
                 if (p) {
                     const copy = JSON.parse(JSON.stringify(p));
-                    copy.id = 'p' + Date.now().toString(36);
+                    copy.id = newId();
                     copy.name = (p.name || 'Protocol') + ' (copy)';
                     copy.log = {};
                     list.push(copy); saveAll(list);
@@ -1669,14 +1846,16 @@
             } else if (b.dataset.del) {
                 const p = list.find(x => x.id === b.dataset.del);
                 if (p && confirm(`Delete “${p.name || 'Untitled protocol'}”? Its dose log will be lost.`)) {
-                    saveAll(list.filter(x => x.id !== b.dataset.del));
                     if (state.id === b.dataset.del) state.id = null;
+                    saveAll(list.filter(x => x.id !== b.dataset.del));
+                    renderDoses(); renderSaveState();
                 }
             }
         });
 
         let draft = null;
         try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch (e) { /* ignore */ }
+        try { const v = localStorage.getItem(VIEW_KEY); state.view = v === 'all' || (!v && loadAll().filter(isActive).length > 1) ? 'all' : 'current'; } catch (e) { /* ignore */ }
         applyProtocol(draft || { startDate: fmtISO(today()) });
         renderSaved();
         const start = location.hash.slice(1);

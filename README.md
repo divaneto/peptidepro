@@ -37,6 +37,8 @@ The service worker only registers over HTTPS or on localhost, so open it through
 
 ## Install on a phone
 
+On iPhone the header shows **Install app**, which opens step-by-step *Add to Home Screen* instructions (no App Store or Apple Developer account needed). Dose reminders on iPhone come from the phone's Calendar: Doses → *Add reminders to my Calendar* adds every upcoming dose of all plans in My plans, each with an alert at the dose time (`api/ics.js` hands the file back so Safari offers *Add All*; nothing is stored).
+
 Deploy the folder to any static HTTPS host (for example Vercel: `vercel --prod`), open the URL on the phone, then:
 
 - **iPhone (Safari):** Share → *Add to Home Screen*

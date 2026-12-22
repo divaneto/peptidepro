@@ -9,7 +9,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="HPL Calc">
+    <meta name="apple-mobile-web-app-title" content="HPL Peptides">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" href="img/favicon.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -249,6 +249,14 @@
         .day .dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; min-height: 7px; }
         .day .dots .pdot { width: 6px; height: 6px; }
         .btn.on { border-color: var(--accent); color: var(--accent); }
+        .sheet-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.55); display: flex; align-items: flex-end; justify-content: center; }
+        .sheet-bg.hidden { display: none; }
+        .sheet { width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px 20px 0 0; padding: 20px 20px calc(20px + var(--safe-bottom)); }
+        .sheet h2 { margin: 0 0 4px; }
+        .steps { margin: 14px 0; padding: 0; list-style: none; counter-reset: st; }
+        .steps li { counter-increment: st; display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text); }
+        .steps li::before { content: counter(st); flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--accent-glow); color: var(--accent); font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; }
+        .steps svg { width: 18px; height: 18px; vertical-align: -3px; stroke: currentColor; fill: none; stroke-width: 2; }
         .proto { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--accent-glow); background: rgba(155, 107, 240, 0.08); font-size: 0.85rem; }
         .proto .row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .proto .muted { font-size: 0.75rem; margin-top: 4px; }
@@ -536,9 +544,15 @@
             </div>
             <div class="card hidden" id="remindCard">
                 <h2>Dose reminders</h2>
-                <div class="sub">A notification at each dose time for every plan in My plans (the next 60 doses in total). Doses you log are skipped.</div>
-                <label class="toggle">Remind me <span class="switch"><input type="checkbox" id="remindOn"><i></i></span></label>
-                <div class="muted" id="remindStatus" style="margin-top:6px"></div>
+                <div class="sub" id="remindSub">A notification at each dose time for every plan in My plans (the next 60 doses in total). Doses you log are skipped.</div>
+                <div id="remindNative" class="hidden">
+                    <label class="toggle">Remind me <span class="switch"><input type="checkbox" id="remindOn"><i></i></span></label>
+                    <div class="muted" id="remindStatus" style="margin-top:6px"></div>
+                </div>
+                <div id="remindWeb" class="hidden">
+                    <button class="btn primary block" id="remindCal">📅 Add reminders to my Calendar</button>
+                    <div class="muted" id="remindCalInfo" style="margin-top:8px"></div>
+                </div>
             </div>
             <div class="card next-card">
                 <div class="next-top">
@@ -604,7 +618,7 @@
                 <h2>Install on your phone</h2>
                 <div class="sub" style="margin-bottom:8px">Use it like an app, offline, from your home screen.</div>
                 <div class="muted" id="installHelp">
-                    <b>iPhone:</b> open in Safari → Share → <i>Add to Home Screen</i>.<br>
+                    <b>iPhone:</b> open in Safari → Share → <i>Add to Home Screen</i>. <a href="#" id="iosHowTo" style="color:var(--accent)">Show me how</a><br>
                     <b>Android:</b> Chrome menu ⋮ → <i>Install app</i> (or <i>Add to Home screen</i>).
                 </div>
             </div>
@@ -634,6 +648,21 @@
             </button>
         </div>
     </nav>
+
+    <div class="sheet-bg hidden" id="iosSheet" role="dialog" aria-modal="true" aria-labelledby="iosSheetTitle">
+        <div class="sheet">
+            <h2 id="iosSheetTitle">Put HPL Peptides on your home screen</h2>
+            <div class="sub">It then opens full screen like an app and works offline. No App Store needed.</div>
+            <ol class="steps">
+                <li><span>In <b>Safari</b>, tap the <b>Share</b> button <svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v9h14v-9"/></svg> at the bottom of the screen (on iPad: top right).</span></li>
+                <li><span>Scroll down and tap <b>Add to Home Screen</b> <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>. If you don't see it, tap <b>Edit Actions</b> and add it.</span></li>
+                <li><span>Tap <b>Add</b>. The HPL Peptides icon appears on your home screen.</span></li>
+            </ol>
+            <div class="muted" style="margin-bottom:14px">Using Chrome on iPhone? Tap <b>Share</b> <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-2px"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v9h14v-9"/></svg> in the address bar, then <b>Add to Home Screen</b>.<br><br>
+                <b>Note:</b> the home-screen app keeps its own data, separate from Safari. Save your protocols in the home-screen app.</div>
+            <button class="btn primary block" id="iosSheetClose">Got it</button>
+        </div>
+    </div>
 
     <div class="toast" id="toast"></div>
 
@@ -1191,6 +1220,7 @@
             $('markNext').disabled = true;
         }
         $('dueBadge').textContent = due ? (due > 99 ? '99+' : due) : '';
+        if (typeof renderCalendarReminders === 'function' && $('remindWeb')) renderCalendarReminders();
         renderDoseList();
         renderCalendar();
     }
@@ -1477,6 +1507,9 @@
     function exportIcs() {
         const E = state.entries;
         if (!E.length) return toast('Nothing to export yet.');
+        shareOrDownload(exportName() + '.ics', buildIcs(E), 'text/calendar');
+    }
+    function buildIcs(E) {
         const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
         const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HPL Peptides//Peptide Calculator//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
         E.forEach((d, i) => {
@@ -1492,10 +1525,10 @@
             lines.push('BEGIN:VEVENT', `UID:${ds}T${tm}-${uidBase}@hplpeptides.ie`, `DTSTAMP:${stamp}`, `DTSTART:${ds}T${tm}`, `DTEND:${de}`,
                 icsFold('SUMMARY:' + icsEscape(`${d.newVial ? '🧪 ' : ''}${d.title}: ${round(d.units, 1)} u`)),
                 icsFold('DESCRIPTION:' + icsEscape(desc)),
-                'BEGIN:VALARM', 'ACTION:DISPLAY', icsFold('DESCRIPTION:' + icsEscape(d.title)), 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT');
+                'BEGIN:VALARM', 'ACTION:DISPLAY', icsFold('DESCRIPTION:' + icsEscape(d.title)), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
         });
         lines.push('END:VCALENDAR');
-        shareOrDownload(exportName() + '.ics', lines.join('\r\n'), 'text/calendar');
+        return lines.join('\r\n');
     }
 
     function exportCsv() {
@@ -1718,6 +1751,7 @@
     if (NATIVE) {
         document.documentElement.classList.add('native');
         $('remindCard').classList.remove('hidden');
+        $('remindNative').classList.remove('hidden');
         $('remindOn').checked = remindOn();
         $('remindOn').addEventListener('change', () => {
             try { localStorage.setItem(REMIND_KEY, $('remindOn').checked ? 'on' : 'off'); } catch (e) { /* ignore */ }
@@ -1728,16 +1762,59 @@
         document.addEventListener('visibilitychange', () => { if (!document.hidden) queueReminders(); });
     }
 
+    // ---------- iPhone: home-screen install guide and Calendar reminders (no App Store needed) ----------
+    const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    function openIosGuide() { $('iosSheet').classList.remove('hidden'); }
+    $('iosSheetClose').addEventListener('click', () => $('iosSheet').classList.add('hidden'));
+    $('iosSheet').addEventListener('click', e => { if (e.target === $('iosSheet')) $('iosSheet').classList.add('hidden'); });
+    $('iosHowTo').addEventListener('click', e => { e.preventDefault(); openIosGuide(); });
+    // Upcoming, not yet logged doses of every plan in My plans.
+    function upcomingForCalendar() {
+        const t = today();
+        return doseEntries(plansForReminders()).filter(d => d.date >= t && !d.done);
+    }
+    function renderCalendarReminders() {
+        if (NATIVE) return;
+        const E = upcomingForCalendar();
+        const plans = new Set(E.map(d => d.pid || 'open')).size;
+        $('remindCalInfo').textContent = E.length
+            ? `Adds ${E.length} upcoming dose${E.length === 1 ? '' : 's'} from ${plans} plan${plans === 1 ? '' : 's'} to your phone's Calendar, each with an alert at the dose time. After you change a plan, add them again and delete the old ones in Calendar.`
+            : 'No upcoming doses yet. Save a protocol to My plans first.';
+        $('remindCal').disabled = !E.length;
+    }
+    function addCalendarReminders() {
+        const E = upcomingForCalendar();
+        if (!E.length) return toast('No upcoming doses to add.');
+        const ics = buildIcs(E);
+        if (IOS) {
+            // iPhone opens a calendar file from a real web address with "Add All", so let the site hand it back.
+            const f = document.createElement('form');
+            f.method = 'POST'; f.action = 'api/ics'; f.style.display = 'none';
+            [['ics', ics], ['name', 'hpl-peptide-reminders']].forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); });
+            document.body.appendChild(f); f.submit(); setTimeout(() => f.remove(), 1000);
+        } else {
+            shareOrDownload('hpl-peptide-reminders.ics', ics, 'text/calendar');
+        }
+    }
+    if (!NATIVE) {
+        $('remindCard').classList.remove('hidden');
+        $('remindWeb').classList.remove('hidden');
+        $('remindSub').textContent = 'Get an alert at each dose time for every plan in My plans, through your phone’s Calendar.';
+        $('remindCal').addEventListener('click', addCalendarReminders);
+    }
+
     // ---------- Install (PWA) ----------
     let deferredPrompt = null;
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (standalone || NATIVE) $('installCard').classList.add('hidden');
+    if (IOS && !standalone && !NATIVE) $('installBtn').classList.add('show');
     window.addEventListener('beforeinstallprompt', e => {
         e.preventDefault();
         deferredPrompt = e;
         $('installBtn').classList.add('show');
     });
     $('installBtn').addEventListener('click', async () => {
+        if (IOS && !deferredPrompt) return openIosGuide();
         if (!deferredPrompt) return;
         deferredPrompt.prompt();
         await deferredPrompt.userChoice;

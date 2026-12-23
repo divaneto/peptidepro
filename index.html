@@ -174,7 +174,7 @@
         .label, .field label { display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
         .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .row.three { grid-template-columns: 1fr 1fr 1fr; }
-        input[type="number"], input[type="text"], input[type="date"], input[type="time"], select {
+        input[type="number"], input[type="text"], input[type="search"], input[type="date"], input[type="time"], select {
             width: 100%; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-sm);
             background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
             font: inherit; font-size: 16px; /* 16px stops iOS zooming on focus */
@@ -260,6 +260,13 @@
         .proto { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--accent-glow); background: rgba(155, 107, 240, 0.08); font-size: 0.85rem; }
         .proto .row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .proto .muted { font-size: 0.75rem; margin-top: 4px; }
+        .pep-search { position: relative; margin-bottom: 8px; }
+        .pep-results { background: var(--surface-2); position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+        .pep-results button { display: block; width: 100%; text-align: left; padding: 11px 12px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; cursor: pointer; }
+        .pep-results button:last-child { border-bottom: 0; }
+        .pep-results button:hover, .pep-results button:focus { background: rgba(155, 107, 240, 0.12); outline: none; }
+        .pep-results small { display: block; color: var(--text-secondary); font-size: 0.75rem; }
+        .pep-results .add { color: var(--accent); font-weight: 600; }
         .ref-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
         .ref-item:first-child { border-top: 0; }
         .ref-item .muted { display: block; }
@@ -359,7 +366,15 @@
             <div class="card">
                 <div class="field">
                     <label for="peptide">Peptide</label>
+                    <div class="pep-search">
+                        <input type="search" id="pepSearch" placeholder="🔍 Search, or type a name not in the list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-controls="pepResults">
+                        <div class="pep-results hidden" id="pepResults" role="listbox"></div>
+                    </div>
                     <select id="peptide"></select>
+                    <div class="field hidden" id="customNameField" style="margin:8px 0 0">
+                        <label for="customName">Peptide name</label>
+                        <input type="text" id="customName" maxlength="80" placeholder="Type the name from your vial">
+                    </div>
                     <div class="muted" id="pepNote" style="margin-top:6px"></div>
                     <div class="proto hidden" id="protoBox">
                         <div class="row-top">
@@ -701,7 +716,7 @@
     // Blends: the vial amount is the total of all peptides in the vial, so "amount per dose" is the blend total too.
     const CATEGORIES = ['GLP-1 & metabolic', 'Healing & repair', 'Growth hormone axis', 'Muscle & growth factors', 'Melanocortin & reproductive', 'Cognitive & sleep', 'Longevity & mitochondrial', 'Immune & antimicrobial', 'Bioregulators', 'Skin & cosmetic', 'Other research peptides', 'Blends', 'Testosterone (oil, ready to inject)'];
     const PRODUCTS = [
-        { id: 'custom', name: 'Custom / other', sizes: [] },
+        { id: 'custom', name: 'Custom / not in the list (type the name)', sizes: [] },
         // GLP-1 & metabolic
         { id: 'semaglutide', cat: 0, name: 'Semaglutide', sizes: [2, 5, 10] },
         { id: 'tirzepatide', cat: 0, name: 'Tirzepatide', sizes: [5, 10] },
@@ -1067,6 +1082,7 @@
             id: state.id,
             name: $('pName').value.trim(),
             peptide: $('peptide').value,
+            customName: $('peptide').value === 'custom' ? $('customName').value.trim() : '',
             vialAmount: num('vialAmount'),
             vialUnit: $('vialUnit').value,
             waterVol: num('waterVol'),
@@ -1160,7 +1176,9 @@
     // ---------- My plans (several protocols at once) ----------
     const PLAN_COLORS = ['#9b6bf0', '#20c997', '#fcc419', '#4dabf7', '#ff8787', '#f783ac', '#ffa94d', '#63e6be'];
     function isActive(p) { return p.active !== false; }
-    function pepLabel(p) { const pep = PRODUCTS.find(x => x.id === p.peptide); return pep && pep.id !== 'custom' ? pep.name.replace(/\s*\(.*?\)/g, '') : ''; }
+    function pepLabel(p) { const pep = PRODUCTS.find(x => x.id === p.peptide); return pep && pep.id !== 'custom' ? pep.name.replace(/\s*\(.*?\)/g, '') : (p.customName || ''); }
+    // Full name for display: the preset's name, or the name typed for a peptide that isn't in the list.
+    function pepFull(p) { const pep = PRODUCTS.find(x => x.id === p.peptide); return pep && pep.id !== 'custom' ? pep.name : (p.customName || ''); }
     function planTitle(p) { return p.name || pepLabel(p) || 'Protocol'; }
     // The reconstitution maths for a saved protocol (calc() reads the open one from the screen).
     function calcFor(p) {
@@ -1285,8 +1303,7 @@
         if (maxUnits > state.syringe) alerts.push(['err', `Some doses need ${round(maxUnits, 1)} units, more than the ${state.syringe}-unit syringe.`]);
 
         $('schedTitle').textContent = p.name || 'Summary';
-        const pep = PRODUCTS.find(x => x.id === p.peptide);
-        $('schedSub').textContent = (pep && pep.id !== 'custom' ? pep.name + ' · ' : '') + `${p.vialAmount} ${p.vialUnit || 'mg'} in ${p.waterVol} mL · ${describeFreq(p)}`;
+        $('schedSub').textContent = (pepFull(p) ? pepFull(p) + ' · ' : '') + `${p.vialAmount} ${p.vialUnit || 'mg'} in ${p.waterVol} mL · ${describeFreq(p)}`;
 
         if (schedule.length) {
             const first = schedule[0].date, last = schedule[schedule.length - 1].date;
@@ -1411,11 +1428,12 @@
     // then it is saved as a separate protocol and the one saved before stays as it was.
     function saveCurrent(asNew) {
         const p = readProtocol();
+        if (!p.name && pepLabel(p)) { p.name = pepLabel(p); $('pName').value = p.name; }
         if (!p.name) { $('pName').focus(); return toast('Give the protocol a name first.'); }
         const list = loadAll();
         const i = state.id ? list.findIndex(x => x.id === state.id) : -1;
         const old = i >= 0 ? list[i] : null;
-        if (old && !asNew && old.name === p.name && old.peptide === p.peptide) {
+        if (old && !asNew && old.name === p.name && old.peptide === p.peptide && (old.customName || '') === (p.customName || '')) {
             p.active = old.active;
             list[i] = p;
             saveAll(list); saveDraft();
@@ -1465,6 +1483,7 @@
         $('pName').value = p.name || '';
         const pid = p.peptide;
         $('peptide').value = PRODUCTS.some(x => x.id === pid) ? pid : 'custom';
+        $('customName').value = $('peptide').value === 'custom' ? (p.customName || '') : '';
         $('vialAmount').value = p.vialAmount ?? 5;
         $('vialUnit').value = p.vialUnit === 'IU' ? 'IU' : 'mg';
         syncDoseUnits();
@@ -1501,10 +1520,9 @@
             return;
         }
         $('savedList').innerHTML = list.map(p => {
-            const pep = PRODUCTS.find(x => x.id === p.peptide);
             return `<div class="saved-item">
                 <strong><span class="pdot" style="background:${planColor(list, p.id)}"></span> ${escapeHtml(p.name || 'Untitled protocol')}</strong>${state.id === p.id ? ' <span class="tag open">open</span>' : ''}
-                <div class="meta">${pep && pep.id !== 'custom' ? escapeHtml(pep.name) + ' · ' : ''}starts ${p.startDate ? fmtLong(parseDate(p.startDate)) : '—'} · ${escapeHtml(describeFreq(p))} · ${Object.keys(p.log || {}).length} logged</div>
+                <div class="meta">${pepFull(p) ? escapeHtml(pepFull(p)) + ' · ' : ''}starts ${p.startDate ? fmtLong(parseDate(p.startDate)) : '—'} · ${escapeHtml(describeFreq(p))} · ${Object.keys(p.log || {}).length} logged</div>
                 <div class="btn-row">
                     <button class="btn sm primary" data-open="${p.id}">Open</button>
                     <button class="btn sm ${isActive(p) ? 'on' : ''}" data-act="${p.id}" aria-pressed="${isActive(p)}">${isActive(p) ? '✓ In My plans' : 'Add to My plans'}</button>
@@ -1539,6 +1557,7 @@
             id: /^[A-Za-z0-9_-]{1,40}$/.test(x.id) ? x.id : null,
             name: str(x.name, 120).trim(),
             peptide: PRODUCTS.some(q => q.id === x.peptide) ? x.peptide : 'custom',
+            customName: str(x.customName, 80).trim(),
             vialAmount: n(x.vialAmount, 5, 0, 1e6), vialUnit: x.vialUnit === 'IU' ? 'IU' : 'mg',
             waterVol: n(x.waterVol, 2, 0, 100),
             dose: n(x.dose, 250, 0, 1e7), doseUnit: ['mcg', 'mg', 'IU'].includes(x.doseUnit) ? x.doseUnit : 'mcg',
@@ -1677,6 +1696,7 @@
     function syncChips() {
         const p = PRODUCTS.find(x => x.id === $('peptide').value) || PRODUCTS[0];
         $('peptide').dataset.last = p.id;
+        $('customNameField').classList.toggle('hidden', p.id !== 'custom');
         const unit = p.unit || 'mg';
         $('vialSizeField').classList.toggle('hidden', !p.sizes.length);
         $('vialChips').innerHTML = p.sizes.map(v => {
@@ -1992,6 +2012,38 @@
         }).catch(() => {}));
     }
 
+    // ---------- Peptide search ----------
+    const norm = t => String(t).toLowerCase().normalize('NFKD').replace(/[^a-z0-9+]/g, '');
+    function pepMatches(q) {
+        const n = norm(q); if (!n) return [];
+        const scored = [];
+        PRODUCTS.forEach(p => {
+            if (p.id === 'custom') return;
+            const name = norm(p.name);
+            const words = p.name.toLowerCase().split(/[\s(),/+-]+/).map(norm).filter(Boolean);
+            let score = name.startsWith(n) ? 0 : words.some(w => w.startsWith(n)) ? 1 : name.includes(n) ? 2 : -1;
+            if (score < 0 && norm(CATEGORIES[p.cat] || '').includes(n)) score = 3;
+            if (score >= 0) scored.push([score, p]);
+        });
+        return scored.sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).map(x => x[1]);
+    }
+    function renderPepResults() {
+        const q = $('pepSearch').value.trim();
+        const box = $('pepResults');
+        if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        const hits = pepMatches(q).slice(0, 12);
+        box.innerHTML = hits.map(p => `<button type="button" role="option" data-pid="${p.id}">${escapeHtml(p.name)}${p.hpl ? ' ★' : ''}<small>${escapeHtml(CATEGORIES[p.cat] || '')}</small></button>`).join('')
+            + `<button type="button" role="option" class="add" data-custom="1">➕ Use “${escapeHtml(q)}” as my own peptide<small>${hits.length ? 'Not the one? ' : 'Not in the list. '}Enter the vial amount and dose yourself.</small></button>`;
+        box.classList.remove('hidden');
+    }
+    function pickPeptide(pid, customName) {
+        $('peptide').value = pid;
+        $('peptide').dispatchEvent(new Event('change'));
+        if (pid === 'custom') { $('customName').value = customName || ''; saveDraft(); buildSchedule(); }
+        $('pepSearch').value = ''; renderPepResults(); $('pepSearch').blur();
+        toast(pid === 'custom' ? `Using “${customName}”` : `${PRODUCTS.find(x => x.id === pid).name} selected`);
+    }
+
     // ---------- Wiring ----------
     function init() {
         const opt = p => `<option value="${p.id}">${p.name}${p.hpl ? ' ★' : ''}</option>`;
@@ -2005,6 +2057,7 @@
             if (prev && prev.oil && p && !p.oil) {
                 // Leaving an oil: put back peptide-sized defaults so 100 mg doses and year-long vials don't carry over.
                 if (num('discardDays') === 365) $('discardDays').value = 28;
+                if (!p.ml && num('waterVol') > 5) $('waterVol').value = 2;
                 if ($('doseUnit').value === 'mg' && num('dose') >= 10) { $('dose').value = 250; $('doseUnit').value = 'mcg'; }
             }
             if (p && p.id !== 'custom') {
@@ -2018,6 +2071,21 @@
             syncChips(); renderCalc();
         });
         $('protoUse').addEventListener('click', applyProto);
+        $('pepSearch').addEventListener('input', renderPepResults);
+        $('pepSearch').addEventListener('focus', renderPepResults);
+        $('pepSearch').addEventListener('keydown', e => {
+            if (e.key === 'Escape') { $('pepSearch').value = ''; renderPepResults(); }
+            if (e.key === 'Enter') { e.preventDefault(); const first = $('pepResults').querySelector('button'); if (first) first.click(); }
+        });
+        // pointerdown keeps the list open long enough for the tap to land before the field loses focus
+        $('pepResults').addEventListener('pointerdown', e => e.preventDefault());
+        $('pepResults').addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b) return;
+            if (b.dataset.custom) pickPeptide('custom', $('pepSearch').value.trim().slice(0, 80));
+            else pickPeptide(b.dataset.pid);
+        });
+        document.addEventListener('click', e => { if (!e.target.closest('.pep-search')) { $('pepResults').classList.add('hidden'); } });
+        $('customName').addEventListener('input', () => { saveDraft(); buildSchedule(); renderSaveState(); });
         $('vialUnit').addEventListener('change', () => { syncDoseUnits(); syncChips(); renderCalc(); });
         $('vialChips').addEventListener('click', e => {
             const c = e.target.closest('.chip'); if (!c) return;

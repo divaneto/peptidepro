@@ -105,3 +105,7 @@ Protocols → *Backup & restore*. **Back up** saves every protocol and its dose 
 
 - **HGH (somatropin):** vial sizes 10, 12, 15, 18, 24 and 36 IU, with 1 mL bac water per 10-12 IU filled in automatically (3 IU = 1 mg). Reference protocols from dosagetools.com/hgh (anti-aging 1-2 IU/day, fat loss 2-4 IU/day, muscle 4-6 IU/day) and the AACE 2019 adult GHD starting dose; *Use* fills in the low end.
 - **Testosterone enanthate, cypionate, propionate:** oil at a fixed strength (100, 200 or 250 mg/mL; 5 or 10 mL vials), so nothing is mixed. Protocols: 75-100 mg weekly, split twice weekly, or 150-200 mg every 2 weeks (Endocrine Society 2010; dosagetools.com/testosterone), and 10-50 mg 2-3 times a week for propionate.
+
+## Search and your own peptides
+
+Type in the search box above the peptide list to find a preset by any part of its name (bpc, tb500, testo, sema...). If a peptide is not in the list, tap **Use "<name>" as my own peptide**: the name is saved with the protocol and shown in Doses, reminders, exports and backups; enter the vial amount and dose yourself.

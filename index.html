@@ -892,6 +892,29 @@
         ]
     };
     REF_PROTOCOLS.testC = REF_PROTOCOLS.testE;
+    // tit: [step, every N weeks, maximum] fills in "Step the dose up over time" on the Plan tab.
+    Object.assign(REF_PROTOCOLS, {
+        exenatide: [
+            { label: 'Label: start, then step up', amount: 5, unit: 'mcg', freq: 'twice daily before meals', tit: [5, 4, 10], range: '5 mcg twice a day within 60 min before morning and evening meals for 1 month, then 10 mcg twice a day', src: 'Byetta (exenatide) US label, 2025' },
+            { label: 'Label: maintenance', amount: 10, unit: 'mcg', freq: 'twice daily before meals', range: '10 mcg twice a day before morning and evening meals; not after a meal', src: 'Byetta (exenatide) US label, 2025' }
+        ],
+        lixisenatide: [
+            { label: 'Label: start, then step up', amount: 10, unit: 'mcg', freq: 'daily', tit: [10, 2, 20], range: '10 mcg once a day for 14 days, then 20 mcg once a day from day 15, within 1 hour before the first meal', src: 'Adlyxin (lixisenatide) US label' }
+        ],
+        pramlintide: [
+            { label: 'Label: type 2 diabetes start', amount: 60, unit: 'mcg', freq: 'before meals (3 times daily)', range: '60 mcg just before each major meal, up to 3 times a day (label steps up to 120 mcg); taken with mealtime insulin', src: 'Symlin (pramlintide) monograph; discontinued in the US' }
+        ],
+        pemvidutide: [
+            { label: 'Trial: lowest dose', amount: 1.2, unit: 'mg', freq: 'weekly', range: '1.2, 1.8 or 2.4 mg once a week for 48 weeks (1.2 and 1.8 mg started without step-up; 2.4 mg stepped up over 4 weeks)', src: 'MOMENTUM phase 2 trial' },
+            { label: 'Trial: middle dose', amount: 1.8, unit: 'mg', freq: 'weekly', range: '1.8 mg once a week, started without step-up', src: 'MOMENTUM phase 2 trial' }
+        ],
+        cotadutide: [
+            { label: 'Trial: start, then step up', amount: 100, unit: 'mcg', freq: 'daily', tit: [100, 1, 300], range: '100 mcg once a day, raised by 100 mcg each week to 200 or 300 mcg', src: 'Nahra et al., Diabetes Care 2021 (phase 2b, 54 weeks)' }
+        ],
+        slupp332: [
+            { label: 'WPA reference', amount: 250, unit: 'mcg', freq: 'daily', range: '250 mcg a day. A small molecule, not a peptide; no human studies yet', src: 'worldpeptideassociation.com' }
+        ]
+    });
     const WPA_PROTOCOLS = {
         'bpc157': [250, 'mcg', 'twice daily'],
         'tb500': [2, 'mg', 'twice weekly'],
@@ -1755,6 +1778,8 @@
             case 'every 2 weeks': return { freq: 'everyN', everyN: 14, times: ['08:00'] };
             case '3 times weekly': return { freq: 'weekdays', weekdays: [1, 3, 5], times: ['08:00'] };
             case '5 on 2 off': return { freq: '5on2off', times: ['22:00'] };
+            case 'twice daily before meals': return { freq: 'daily', times: ['07:30', '18:30'] };
+            case 'before meals (3 times daily)': return { freq: 'daily', times: ['07:30', '12:30', '18:30'] };
         }
         return null;
     }
@@ -1776,8 +1801,11 @@
         $('refBox').classList.toggle('hidden', !list);
         if (!list) return;
         $('refList').innerHTML = list.map((r, i) => `<div class="ref-item"><div><strong>${escapeHtml(r.label)}: ${r.amount} ${r.unit} · ${escapeHtml(r.freq)}</strong><span class="muted">${escapeHtml(r.range)} · ${escapeHtml(r.src)}</span></div><button class="btn sm primary" data-ref="${i}">Use</button></div>`).join('');
+        const rx = { hgh: 'HGH is a prescription medicine (3 IU = 1 mg).', testE: 'Testosterone is a prescription medicine.', testC: 'Testosterone is a prescription medicine.', testP: 'Testosterone is a prescription medicine.',
+            exenatide: 'Exenatide is a prescription diabetes medicine.', lixisenatide: 'Lixisenatide is a prescription diabetes medicine.', pramlintide: 'Pramlintide is a prescription medicine used with insulin; it can cause severe low blood sugar.',
+            pemvidutide: 'Pemvidutide is not approved; doses are from a clinical trial.', cotadutide: 'Cotadutide is not approved; doses are from a clinical trial.', slupp332: '' };
         $('refNote').textContent = (p.oil ? 'Oil, ready to inject: no mixing. Doses over 100 units (1 mL) need a 3 mL syringe. ' : 'Start low and adjust with your prescriber. ')
-            + 'Reference only, not medical advice. ' + (p.id === 'hgh' ? 'HGH is a prescription medicine (3 IU = 1 mg).' : 'Testosterone is a prescription medicine.');
+            + 'Reference only, not medical advice. ' + (rx[p.id] || '') + (list.some(r => r.tit) ? ' Use also fills in the step-up on the Plan tab.' : '');
     }
     function applyRef(i) {
         const p = PRODUCTS.find(x => x.id === $('peptide').value);
@@ -1794,6 +1822,8 @@
             state.times = sc.times.concat(state.times).slice(0, 3);
         }
         if (p.oil && num('discardDays') < 365) $('discardDays').value = 365;
+        $('titrateOn').checked = !!r.tit;
+        if (r.tit) { $('titStep').value = r.tit[0]; $('titEvery').value = r.tit[1]; $('titMax').value = r.tit[2]; }
         syncChips(); syncVisibility(); renderTimes(); renderWeekdays(); renderCalc();
         state.calMonth = null; buildSchedule(); saveDraft();
         toast(`${r.label}: amount and schedule filled in`);

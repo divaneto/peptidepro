@@ -196,6 +196,10 @@
         .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
         .chips::-webkit-scrollbar { display: none; }
         .chips.wrap { flex-wrap: wrap; overflow: visible; }
+        .seg { display: flex; padding: 3px; gap: 3px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); }
+        .seg button { flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: inherit; font-weight: 600; cursor: pointer; }
+        .seg button.on { background: var(--accent); color: #fff; }
+        input[readonly] { opacity: 0.75; }
         .chip {
             flex: 0 0 auto; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
             color: var(--text-secondary); font: inherit; font-size: 0.85rem; cursor: pointer; transition: var(--transition);
@@ -396,7 +400,7 @@
                     </div>
                 </div>
                 <div class="field hidden" id="vialSizeField">
-                    <span class="label">Vial size</span>
+                    <span class="label" id="vialSizeLbl">Vial size</span>
                     <div class="chips" id="vialChips"></div>
                 </div>
                 <div class="row">
@@ -413,6 +417,10 @@
                         <div class="input-unit"><input type="number" id="waterVol" inputmode="decimal" min="0" step="any" value="2"><span>mL</span></div>
                     </div>
                 </div>
+                <div class="field hidden" id="oilVolField">
+                    <div class="chips wrap" id="oilVolChips"></div>
+                    <div class="muted" id="oilTotalNote" style="margin-top:6px"></div>
+                </div>
                 <div class="field">
                     <div class="chips" id="waterChips">
                         <button class="chip" data-v="0.5">0.5 mL</button>
@@ -425,11 +433,22 @@
                     </div>
                 </div>
                 <div class="field">
-                    <label for="dose">Amount per dose</label>
+                    <div class="seg" id="doseMode" role="group" aria-label="Enter the amount">
+                        <button type="button" data-m="dose" class="on">Per injection</button>
+                        <button type="button" data-m="week">Weekly total</button>
+                    </div>
+                </div>
+                <div class="field hidden" id="weekField">
+                    <label for="weekDose">Weekly total</label>
+                    <div class="input-unit"><input type="number" id="weekDose" inputmode="decimal" min="0" step="any"><span class="doseUnitLbl">mg</span></div>
+                </div>
+                <div class="field">
+                    <label for="dose" id="doseLbl">Amount per dose</label>
                     <div class="input-unit">
                         <input type="number" id="dose" inputmode="decimal" min="0" step="any" value="250">
                         <select id="doseUnit"><option value="mcg">mcg</option><option value="mg">mg</option></select>
                     </div>
+                    <div class="muted" id="doseHint" style="margin-top:6px"></div>
                 </div>
                 <div class="field">
                     <span class="label">Syringe (U-100)</span>
@@ -471,7 +490,7 @@
                         <input type="date" id="startDate">
                     </div>
                     <div class="field">
-                        <label for="doseTimes">Doses per day</label>
+                        <label for="doseTimes" id="doseTimesLbl">Doses per day</label>
                         <select id="doseTimes"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select>
                     </div>
                 </div>
@@ -486,6 +505,9 @@
                     <select id="freq">
                         <option value="daily">Every day</option>
                         <option value="eod">Every other day</option>
+                        <option value="twiceweekly">Twice a week (every 3-4 days)</option>
+                        <option value="weekly">Once a week</option>
+                        <option value="biweekly">Every 2 weeks</option>
                         <option value="everyN">Every N days</option>
                         <option value="weekdays">Specific days of the week</option>
                         <option value="5on2off">5 days on / 2 days off</option>
@@ -779,12 +801,9 @@
         { id: 'setmelanotide', cat: 4, name: 'Setmelanotide', sizes: [15] },
         // Testosterone esters come as oil at a fixed strength, so nothing is mixed: the vial total is strength x volume.
         // Strengths from dosagetools.com/testosterone and the US labels (cypionate 100 and 200 mg/mL; enanthate 200 mg/mL US, 250 mg/mL elsewhere).
-        { id: 'testE', cat: 12, name: 'Testosterone Enanthate', oil: true, sizes: [2500, 2000, 1000, 3000],
-          parts: { 2500: '250 mg/mL · 10 mL', 2000: '200 mg/mL · 10 mL', 1000: '200 mg/mL · 5 mL', 3000: '300 mg/mL · 10 mL' }, ml: { 2500: 10, 2000: 10, 1000: 5, 3000: 10 } },
-        { id: 'testC', cat: 12, name: 'Testosterone Cypionate', oil: true, sizes: [2000, 1000, 2500, 3000],
-          parts: { 2000: '200 mg/mL · 10 mL', 1000: '100 mg/mL · 10 mL', 2500: '250 mg/mL · 10 mL', 3000: '300 mg/mL · 10 mL' }, ml: { 2000: 10, 1000: 10, 2500: 10, 3000: 10 } },
-        { id: 'testP', cat: 12, name: 'Testosterone Propionate', oil: true, sizes: [1000],
-          parts: { 1000: '100 mg/mL · 10 mL' }, ml: { 1000: 10 } },
+        { id: 'testE', cat: 12, name: 'Testosterone Enanthate', oil: true, sizes: [], concs: [250, 200, 300], vols: [10, 5, 1] },
+        { id: 'testC', cat: 12, name: 'Testosterone Cypionate', oil: true, sizes: [], concs: [200, 100, 250, 300], vols: [10, 1] },
+        { id: 'testP', cat: 12, name: 'Testosterone Propionate', oil: true, sizes: [], concs: [100, 200], vols: [10] },
         { id: 'hcg', cat: 4, name: 'HCG', sizes: [2000, 5000, 10000], unit: 'IU', hpl: true },
         { id: 'hmg', cat: 4, name: 'HMG (Menotropin)', sizes: [75, 750], unit: 'IU' },
         { id: 'kisspeptin', cat: 4, name: 'Kisspeptin-10', sizes: [5, 10] },
@@ -1000,6 +1019,7 @@
     // ---------- State ----------
     const state = {
         id: null,
+        doseMode: 'dose',
         syringe: 100,
         weekdays: [1, 3, 5],
         times: ['08:00', '20:00', '14:00'],
@@ -1061,6 +1081,7 @@
     function unitsFor(doseMcg, r) { return (doseMcg / r.concPerMl) * 100; }
 
     function renderCalc() {
+        syncWeekly();
         const r = calc();
         const alerts = [];
         document.querySelectorAll('.doseUnitLbl').forEach(el => el.textContent = $('doseUnit').value);
@@ -1142,6 +1163,8 @@
             doseTimes: parseInt($('doseTimes').value, 10),
             times: state.times.slice(),
             freq: $('freq').value,
+            doseMode: state.doseMode,
+            weekDose: num('weekDose'),
             everyN: Math.max(1, Math.floor(num('everyN'))),
             weekdays: state.weekdays.slice(),
             durationVal: Math.max(1, Math.floor(num('durationVal'))),
@@ -1163,6 +1186,9 @@
             case 'daily': return true;
             case 'eod': return i % 2 === 0;
             case 'everyN': return i % p.everyN === 0;
+            case 'weekly': return i % 7 === 0;
+            case 'biweekly': return i % 14 === 0;
+            case 'twiceweekly': return i % 7 === 0 || i % 7 === 3;
             case 'weekdays': return p.weekdays.includes(date.getDay());
             case '5on2off': return i % 7 < 5;
         }
@@ -1214,7 +1240,39 @@
         return out;
     }
 
+    // Injections in an average week under the Plan tab's schedule.
+    function injPerWeek() {
+        const t = parseInt($('doseTimes').value, 10) || 1;
+        const per = { daily: 7, eod: 3.5, weekly: 1, biweekly: 0.5, twiceweekly: 2, '5on2off': 5 }[$('freq').value];
+        if (per !== undefined) return per * t;
+        if ($('freq').value === 'everyN') return 7 / Math.max(1, num('everyN')) * t;
+        if ($('freq').value === 'weekdays') return state.weekdays.length * t;
+        return 7 * t;
+    }
+    function injWords(n) { return n === 0.5 ? '1 injection every 2 weeks' : `${round(n, 2)} injection${n === 1 ? '' : 's'} a week`; }
+    // With "Weekly total", the amount per injection is worked out from the weekly total and the schedule.
+    // Returns true when it changed the amount per injection.
+    function syncWeekly() {
+        const week = state.doseMode === 'week';
+        document.querySelectorAll('#doseMode button').forEach(b => b.classList.toggle('on', b.dataset.m === state.doseMode));
+        $('weekField').classList.toggle('hidden', !week);
+        $('dose').readOnly = week;
+        $('doseLbl').textContent = week ? 'Per injection (worked out)' : 'Amount per dose';
+        const f = $('freq').value;
+        $('doseTimesLbl').textContent = f === 'daily' || f === '5on2off' ? 'Doses per day' : 'Injections on each dose day';
+        const inj = injPerWeek(), u = $('doseUnit').value;
+        let changed = false;
+        if (week && num('weekDose') > 0 && inj > 0) {
+            const per = round(num('weekDose') / inj, 3);
+            if (per !== num('dose')) { $('dose').value = per; changed = true; }
+        }
+        $('doseHint').textContent = !(num('dose') > 0) ? '' : week
+            ? `${round(num('weekDose'), 3).toLocaleString()} ${u} a week ÷ ${injWords(inj)} (Plan tab) = ${round(num('dose'), 3).toLocaleString()} ${u} per injection`
+            : `= ${round(num('dose') * inj, 3).toLocaleString()} ${u} a week with ${injWords(inj)} (Plan tab)`;
+        return changed;
+    }
     function buildSchedule() {
+        if (syncWeekly()) return renderCalc();
         const r = calc();
         const p = readProtocol();
         schedule = generate(p, r);
@@ -1380,6 +1438,9 @@
             case 'daily': f = per + 'daily'; break;
             case 'eod': f = per + 'every other day'; break;
             case 'everyN': f = per + `every ${p.everyN} days`; break;
+            case 'weekly': f = per + 'once a week'; break;
+            case 'biweekly': f = per + 'every 2 weeks'; break;
+            case 'twiceweekly': f = per + 'twice a week'; break;
             case 'weekdays': f = per + (p.weekdays.length ? p.weekdays.slice().sort().map(d => DOW[d]).join('/') : 'no days'); break;
             case '5on2off': f = per + '5 on / 2 off'; break;
             default: f = '';
@@ -1558,6 +1619,8 @@
         $('discardDays').value = p.discardDays || 28;
         state.log = p.log || {};
         state.calMonth = null;
+        state.doseMode = p.doseMode === 'week' ? 'week' : 'dose';
+        $('weekDose').value = p.weekDose || '';
         syncChips(); syncVisibility(); renderTimes(); renderWeekdays(); renderCalc();
     }
 
@@ -1614,7 +1677,8 @@
             startDate: DATE_RE.test(x.startDate) ? x.startDate : fmtISO(today()),
             doseTimes: Math.round(n(x.doseTimes, 1, 1, 3)),
             times: (Array.isArray(x.times) ? x.times : []).filter(t => TIME_RE.test(t)).slice(0, 3),
-            freq: ['daily', 'eod', 'everyN', 'weekdays', '5on2off'].includes(x.freq) ? x.freq : 'daily',
+            freq: ['daily', 'eod', 'everyN', 'weekdays', '5on2off', 'weekly', 'biweekly', 'twiceweekly'].includes(x.freq) ? x.freq : 'daily',
+            doseMode: x.doseMode === 'week' ? 'week' : 'dose', weekDose: n(x.weekDose, 0, 0, 1e7),
             everyN: Math.round(n(x.everyN, 3, 1, 365)),
             weekdays: (Array.isArray(x.weekdays) ? x.weekdays : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6),
             durationVal: Math.round(n(x.durationVal, 8, 1, 3650)),
@@ -1747,15 +1811,24 @@
         $('peptide').dataset.last = p.id;
         $('customNameField').classList.toggle('hidden', p.id !== 'custom');
         const unit = p.unit || 'mg';
-        $('vialSizeField').classList.toggle('hidden', !p.sizes.length);
-        $('vialChips').innerHTML = p.sizes.map(v => {
+        $('vialSizeField').classList.toggle('hidden', !p.sizes.length && !p.oil);
+        $('vialSizeLbl').textContent = p.oil ? 'Strength on the label' : 'Vial size';
+        $('vialChips').classList.toggle('wrap', !!p.oil);
+        $('oilVolField').classList.toggle('hidden', !p.oil);
+        if (p.oil) {
+            const conc = num('waterVol') > 0 ? round(num('vialAmount') / num('waterVol'), 2) : 0;
+            $('vialChips').innerHTML = p.concs.map(c => `<button class="chip ${conc === c ? 'active' : ''}" data-conc="${c}">${c} mg/mL</button>`).join('');
+            $('oilVolChips').innerHTML = p.vols.map(v => `<button class="chip ${num('waterVol') === v ? 'active' : ''}" data-v="${v}">${v} mL vial</button>`).join('')
+                + `<button class="chip ${p.vols.includes(num('waterVol')) ? '' : 'active'}" data-other="1">✏️ Other</button>`;
+            $('oilTotalNote').textContent = num('vialAmount') > 0 ? `= ${round(num('vialAmount'), 1).toLocaleString()} mg of testosterone in the vial` : '';
+        } else $('vialChips').innerHTML = p.sizes.map(v => {
             const label = p.parts && p.parts[v] ? p.parts[v] : v.toLocaleString() + ' ' + unit;
             const ml = p.ml && p.ml[v];
             const on = num('vialAmount') === v && $('vialUnit').value === unit && (!ml || num('waterVol') === ml);
             return `<button class="chip ${on ? 'active' : ''}" data-v="${v}">${label}</button>`;
         }).join('');
         const matched = $('vialChips').querySelector('.chip.active');
-        $('vialChips').insertAdjacentHTML('beforeend', `<button class="chip ${matched ? '' : 'active'}" data-other="1">✏️ Other size</button>`);
+        $('vialChips').insertAdjacentHTML('beforeend', `<button class="chip ${matched ? '' : 'active'}" data-other="1">✏️ ${p.oil ? 'Other strength' : 'Other size'}</button>`);
         // Oil: enter the strength from the label (mg/mL); the total in the vial is strength x mL.
         $('oilConcField').classList.toggle('hidden', !p.oil);
         $('vialAmountField').classList.toggle('hidden', !!p.oil);
@@ -1766,7 +1839,7 @@
         if (p.id !== 'custom' && !p.sizes.length) notes.push('No standard vial size listed: enter the amount from your vial label');
         if (p.unit === 'IU') notes.push('Measured in IU (international units)');
         if (p.id === 'custom') notes.push('★ = in the HPL Peptides catalogue. Sizes are typical; always check your vial label.');
-        if (p.oil) notes.push('Oil at a fixed strength: pick the strength and vial size from the label. Nothing is mixed.');
+        if (p.oil) notes.push('Oil, ready to inject: pick the strength (mg/mL) and the vial size from the label. Nothing is mixed.');
         if (p.id === 'hgh') notes.push('Mix with 1 mL bac water per 10-12 IU (filled in when you pick a size). 3 IU = 1 mg.');
         $('pepNote').textContent = notes.join(' · ');
         $('vialAmountLbl').textContent = p.oil ? 'Total in vial' : 'Peptide in vial';
@@ -1784,10 +1857,10 @@
             case 'twice daily': return { freq: 'daily', times: ['08:00', '20:00'] };
             case 'before bed': return { freq: 'daily', times: ['22:00'] };
             case 'every other day': return { freq: 'eod', times: ['08:00'] };
-            case 'weekly': return { freq: 'everyN', everyN: 7, times: ['08:00'] };
-            case 'twice weekly': return { freq: 'weekdays', weekdays: [1, 4], times: ['08:00'] };
+            case 'weekly': return { freq: 'weekly', times: ['08:00'] };
+            case 'twice weekly': return { freq: 'twiceweekly', times: ['08:00'] };
             case 'monthly': return { freq: 'everyN', everyN: 30, times: ['08:00'] };
-            case 'every 2 weeks': return { freq: 'everyN', everyN: 14, times: ['08:00'] };
+            case 'every 2 weeks': return { freq: 'biweekly', times: ['08:00'] };
             case '3 times weekly': return { freq: 'weekdays', weekdays: [1, 3, 5], times: ['08:00'] };
             case '5 on 2 off': return { freq: '5on2off', times: ['22:00'] };
             case 'twice daily before meals': return { freq: 'daily', times: ['07:30', '18:30'] };
@@ -1836,6 +1909,7 @@
         if (p.oil && num('discardDays') < 365) $('discardDays').value = 365;
         $('titrateOn').checked = !!r.tit;
         if (r.tit) { $('titStep').value = r.tit[0]; $('titEvery').value = r.tit[1]; $('titMax').value = r.tit[2]; }
+        if (state.doseMode === 'week') $('weekDose').value = round(num('dose') * injPerWeek(), 3);
         syncChips(); syncVisibility(); renderTimes(); renderWeekdays(); renderCalc();
         state.calMonth = null; buildSchedule(); saveDraft();
         toast(`${r.label}: amount and schedule filled in`);
@@ -1870,6 +1944,7 @@
                 state.times = w.sched.times.concat(state.times).slice(0, 3);
             }
         }
+        if (state.doseMode === 'week') $('weekDose').value = round(num('dose') * injPerWeek(), 3);
         syncChips(); syncVisibility(); renderTimes(); renderWeekdays(); renderCalc();
         state.calMonth = null; buildSchedule(); saveDraft();
         toast(w.sched ? 'Amount and schedule filled in' : 'Amount filled in');
@@ -2141,7 +2216,14 @@
                 if (p.sizes.length && !p.sizes.includes(num('vialAmount'))) $('vialAmount').value = p.sizes[0];
                 if (p.ml && p.ml[num('vialAmount')]) $('waterVol').value = p.ml[num('vialAmount')];
                 if (!p.oil && !p.ml && num('waterVol') > 5) $('waterVol').value = 2;
-                if (p.oil) { $('doseUnit').value = 'mg'; if (num('discardDays') < 365) $('discardDays').value = 365; }
+                if (p.oil) {
+                    $('doseUnit').value = 'mg'; if (num('discardDays') < 365) $('discardDays').value = 365;
+                    const conc = prev && prev.oil && num('waterVol') > 0 ? num('vialAmount') / num('waterVol') : 0;
+                    const c = p.concs.includes(round(conc, 2)) ? conc : p.concs[0];
+                    if (!(prev && prev.oil)) $('waterVol').value = p.vols[0];
+                    $('vialAmount').value = round(c * num('waterVol'), 3);
+                    $('oilConc').value = round(c, 2);
+                }
                 syncDoseUnits();
             }
             syncChips(); renderCalc();
@@ -2171,12 +2253,33 @@
                 f.focus(); f.select();
                 return toast(oil ? 'Type the strength (mg/mL) and the mL from your vial label' : 'Type the amount from your vial label');
             }
+            if (c.dataset.conc) {
+                $('oilConc').value = c.dataset.conc;
+                $('vialAmount').value = round(parseFloat(c.dataset.conc) * num('waterVol'), 3);
+                syncChips(); renderCalc(); return;
+            }
             $('vialAmount').value = c.dataset.v;
             const p = PRODUCTS.find(x => x.id === $('peptide').value);
             if (p && p.ml && p.ml[c.dataset.v]) $('waterVol').value = p.ml[c.dataset.v];
             syncChips(); renderCalc();
         });
         $('refList').addEventListener('click', e => { const b = e.target.closest('[data-ref]'); if (b) applyRef(+b.dataset.ref); });
+        $('doseMode').addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b || b.dataset.m === state.doseMode) return;
+            state.doseMode = b.dataset.m;
+            if (state.doseMode === 'week') $('weekDose').value = round(num('dose') * injPerWeek(), 3);
+            renderCalc();
+            if (state.doseMode === 'week') { $('weekDose').focus(); $('weekDose').select(); }
+        });
+        $('weekDose').addEventListener('input', renderCalc);
+        $('oilVolChips').addEventListener('click', e => {
+            const c = e.target.closest('.chip'); if (!c) return;
+            if (c.dataset.other) { $('waterVol').focus(); $('waterVol').select(); return toast('Type the mL from your vial label'); }
+            const conc = num('oilConc') || (num('waterVol') > 0 ? num('vialAmount') / num('waterVol') : 0);
+            $('waterVol').value = c.dataset.v;
+            $('vialAmount').value = round(conc * num('waterVol'), 3);
+            syncChips(); renderCalc();
+        });
         // Oil: keep the strength fixed when the mL changes, and work out the total from strength x mL.
         const oilTotal = () => { if ((PRODUCTS.find(x => x.id === $('peptide').value) || {}).oil && num('oilConc') > 0) $('vialAmount').value = round(num('oilConc') * num('waterVol'), 3); };
         $('waterVol').addEventListener('input', oilTotal);

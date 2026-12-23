@@ -1,6 +1,6 @@
 // Offline support. The page itself is fetched from the network first, so an update shows the next time the app opens;
 // the cached copy is used only offline. Images and other files are served from cache and refreshed in the background.
-const CACHE = 'hpl-calc-v15';
+const CACHE = 'hpl-calc-v16';
 const ASSETS = [
   './',
   'index.html',

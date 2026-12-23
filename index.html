@@ -174,6 +174,10 @@
         .label, .field label { display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
         .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .row.three { grid-template-columns: 1fr 1fr 1fr; }
+        /* Keep the boxes in a row level even when one label wraps onto two lines. */
+        .row > .field { display: flex; flex-direction: column; justify-content: flex-end; margin-bottom: 0; }
+        .row { margin-bottom: 14px; }
+        .row:last-child { margin-bottom: 0; }
         input[type="number"], input[type="text"], input[type="search"], input[type="date"], input[type="time"], select {
             width: 100%; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-sm);
             background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
@@ -184,6 +188,8 @@
         input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
         .input-unit { display: flex; }
         .input-unit input { border-top-right-radius: 0; border-bottom-right-radius: 0; min-width: 0; }
+        .input-unit select { padding-left: 10px; padding-right: 24px; background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; }
+        .input-unit input { padding-right: 6px; }
         .input-unit select, .input-unit span { width: auto; flex: 0 0 auto; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }
         .input-unit span { display: flex; align-items: center; padding: 0 12px; background: var(--border); border: 1px solid var(--border); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--text-secondary); font-size: 0.85rem; }
 
@@ -1728,7 +1734,7 @@
         if (p.oil) notes.push('Oil at a fixed strength: pick the strength and vial size from the label. Nothing is mixed.');
         if (p.id === 'hgh') notes.push('Mix with 1 mL bac water per 10-12 IU (filled in when you pick a size). 3 IU = 1 mg.');
         $('pepNote').textContent = notes.join(' · ');
-        $('vialAmountLbl').textContent = p.oil ? 'Testosterone in vial (total)' : 'Peptide in vial';
+        $('vialAmountLbl').textContent = p.oil ? 'Total in vial' : 'Peptide in vial';
         $('waterLbl').textContent = p.oil ? 'Oil in vial' : 'Bac water';
         $('waterChips').classList.toggle('hidden', !!p.oil);
         renderProto();

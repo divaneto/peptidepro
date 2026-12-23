@@ -748,7 +748,7 @@
           ml: { 10: 1, 12: 1, 15: 1.5, 18: 1.5, 24: 2, 36: 3 } },
         { id: 'tesamorelin', cat: 2, name: 'Tesamorelin', sizes: [2, 5, 10], hpl: true },
         { id: 'ipamorelin', cat: 2, name: 'Ipamorelin', sizes: [2, 5, 10] },
-        { id: 'cjc1295', cat: 2, name: 'CJC-1295 (no DAC)', sizes: [2, 5] },
+        { id: 'cjc1295', cat: 2, name: 'CJC-1295 no DAC (Mod GRF 1-29)', sizes: [2, 5] },
         { id: 'cjc1295dac', cat: 2, name: 'CJC-1295 with DAC', sizes: [2, 5, 20] },
         { id: 'sermorelin', cat: 2, name: 'Sermorelin (GHRH 1-29)', sizes: [2, 5, 10] },
         { id: 'ghrp2', cat: 2, name: 'GHRP-2', sizes: [5, 10] },
@@ -844,7 +844,23 @@
         { id: 'retatirz', cat: 11, name: 'Retatrutide + Tirzepatide', sizes: [20], blend: true },
         { id: 'motschumanin', cat: 11, name: 'MOTS-c + Humanin', sizes: [10], blend: true },
         { id: 'pt141oxy', cat: 11, name: 'PT-141 + Oxytocin', sizes: [], blend: true },
-        { id: 'selanksemax', cat: 11, name: 'Selank + Semax', sizes: [10, 20], blend: true }
+        { id: 'selanksemax', cat: 11, name: 'Selank + Semax', sizes: [10, 20], blend: true },
+        // Added Dec 2026. Vial sizes only where suppliers commonly list them (Dihexa 10 mg, Thymosin Beta-4 2/5/10 mg,
+        // SLU-PP-332 5 mg); otherwise left blank so the amount is taken from the vial label.
+        { id: 'exenatide', cat: 0, name: 'Exenatide (Exendin-4)', sizes: [] },
+        { id: 'lixisenatide', cat: 0, name: 'Lixisenatide', sizes: [] },
+        { id: 'pramlintide', cat: 0, name: 'Pramlintide (amylin analogue)', sizes: [] },
+        { id: 'pemvidutide', cat: 0, name: 'Pemvidutide', sizes: [] },
+        { id: 'cotadutide', cat: 0, name: 'Cotadutide', sizes: [] },
+        { id: 'slupp332', cat: 0, name: 'SLU-PP-332', sizes: [5] },
+        { id: 'pda', cat: 1, name: 'Pentadeca Arginate (PDA)', sizes: [] },
+        { id: 'tb4', cat: 1, name: 'Thymosin Beta-4 (full length)', sizes: [2, 5, 10] },
+        { id: 'ghrelin', cat: 2, name: 'Ghrelin', sizes: [] },
+        { id: 'dihexa', cat: 5, name: 'Dihexa', sizes: [10] },
+        { id: 'nasemax', cat: 5, name: 'N-Acetyl Semax Amidate', sizes: [] },
+        { id: 'adamax', cat: 5, name: 'Adamax', sizes: [] },
+        { id: 'orexina', cat: 5, name: 'Orexin-A (Hypocretin-1)', sizes: [] },
+        { id: 'thymopentin', cat: 7, name: 'Thymopentin (TP-5)', sizes: [] }
     ];
 
     // Reference protocols as published by the World Peptide Association (worldpeptideassociation.com, compound
@@ -2013,15 +2029,27 @@
     }
 
     // ---------- Peptide search ----------
+    // Other names people type, matched by the search box as well as the preset name.
+    const ALIASES = {
+        semaglutide: 'ozempic wegovy rybelsus', tirzepatide: 'mounjaro zepbound', retatrutide: 'reta ly3437943',
+        liraglutide: 'saxenda victoza', dulaglutide: 'trulicity', exenatide: 'byetta bydureon', lixisenatide: 'adlyxin lyxumia',
+        pramlintide: 'symlin', cagrilintide: 'cagri', cagrisema: 'cagri sema', hgh: 'growth hormone gh genotropin norditropin omnitrope saizen humatrope',
+        testC: 'depo trt test cyp', testE: 'trt test e', testP: 'trt test prop', cjc1295: 'modgrf grf',
+        cjc1295dac: 'dac', sermorelin: 'grf', tesamorelin: 'egrifta', tb500: 'tb4 thymosin beta', tb4: 'tb500',
+        bpctb: 'wolverine', pt141: 'vyleesi', melanotan2: 'mt2 mt-2 tan', melanotan1: 'mt1 scenesse', hcg: 'pregnyl ovitrelle',
+        hmg: 'menopur', ss31: 'forzinity', nad: 'nicotinamide', ghkcu: 'copper', epithalon: 'epitalon', ta1: 'zadaxin',
+        dsip: 'sleep', kisspeptin: 'kiss', pda: 'bpc alternative', thymopentin: 'tp5', slupp332: 'exercise mimetic'
+    };
     const norm = t => String(t).toLowerCase().normalize('NFKD').replace(/[^a-z0-9+]/g, '');
     function pepMatches(q) {
         const n = norm(q); if (!n) return [];
         const scored = [];
         PRODUCTS.forEach(p => {
             if (p.id === 'custom') return;
+            const text = p.name + ' ' + (ALIASES[p.id] || '');
             const name = norm(p.name);
-            const words = p.name.toLowerCase().split(/[\s(),/+-]+/).map(norm).filter(Boolean);
-            let score = name.startsWith(n) ? 0 : words.some(w => w.startsWith(n)) ? 1 : name.includes(n) ? 2 : -1;
+            const words = text.toLowerCase().split(/[\s(),/+-]+/).map(norm).filter(Boolean);
+            let score = name.startsWith(n) ? 0 : words.some(w => w.startsWith(n)) ? 1 : norm(text).includes(n) ? 2 : -1;
             if (score < 0 && norm(CATEGORIES[p.cat] || '').includes(n)) score = 3;
             if (score >= 0) scored.push([score, p]);
         });

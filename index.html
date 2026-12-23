@@ -260,6 +260,9 @@
         .proto { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--accent-glow); background: rgba(155, 107, 240, 0.08); font-size: 0.85rem; }
         .proto .row-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .proto .muted { font-size: 0.75rem; margin-top: 4px; }
+        .ref-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+        .ref-item:first-child { border-top: 0; }
+        .ref-item .muted { display: block; }
         .sub-block { border-left: 2px solid var(--accent-glow); padding: 4px 0 4px 12px; margin: 2px 0 12px; }
         .hidden { display: none !important; }
         .muted { color: var(--text-secondary); font-size: 0.8rem; }
@@ -365,6 +368,11 @@
                         </div>
                         <div class="muted" id="protoNote"></div>
                     </div>
+                    <div class="proto hidden" id="refBox">
+                        <span class="muted" style="font-size:0.75rem;margin:0">Reference protocols · tap Use to fill in the starting amount and schedule</span>
+                        <div id="refList"></div>
+                        <div class="muted" id="refNote"></div>
+                    </div>
                 </div>
                 <div class="field hidden" id="vialSizeField">
                     <span class="label">Vial size</span>
@@ -372,11 +380,11 @@
                 </div>
                 <div class="row">
                     <div class="field">
-                        <label for="vialAmount">Peptide in vial</label>
+                        <label for="vialAmount" id="vialAmountLbl">Peptide in vial</label>
                         <div class="input-unit"><input type="number" id="vialAmount" inputmode="decimal" min="0" step="any" value="5"><select id="vialUnit" aria-label="Vial unit"><option value="mg">mg</option><option value="IU">IU</option></select></div>
                     </div>
                     <div class="field">
-                        <label for="waterVol">Bac water</label>
+                        <label for="waterVol" id="waterLbl">Bac water</label>
                         <div class="input-unit"><input type="number" id="waterVol" inputmode="decimal" min="0" step="any" value="2"><span>mL</span></div>
                     </div>
                 </div>
@@ -605,6 +613,16 @@
                 <div id="savedList"></div>
             </div>
             <div class="card">
+                <h2>Backup &amp; restore</h2>
+                <div class="sub">Save all your protocols and dose logs to a file, and bring them back on this or another phone (also from Safari into the home-screen app).</div>
+                <div class="btn-row">
+                    <button class="btn primary" id="backupBtn">⬇️ Back up</button>
+                    <button class="btn" id="restoreBtn">⬆️ Restore</button>
+                </div>
+                <input type="file" id="restoreFile" accept=".json,application/json,text/plain" hidden>
+                <div class="muted" id="backupInfo" style="margin-top:8px"></div>
+            </div>
+            <div class="card">
                 <h2>Appearance</h2>
                 <div class="sub">Background colour for the app.</div>
                 <div class="seg" id="themeSeg" role="radiogroup" aria-label="Background">
@@ -681,7 +699,7 @@
     //    (merged with HPL sizes). Oral drugs, SARMs, solvents and premixed liquids from that menu are left out.
     // Entries without sizes have no preset; the user types the vial amount. Every value stays editable.
     // Blends: the vial amount is the total of all peptides in the vial, so "amount per dose" is the blend total too.
-    const CATEGORIES = ['GLP-1 & metabolic', 'Healing & repair', 'Growth hormone axis', 'Muscle & growth factors', 'Melanocortin & reproductive', 'Cognitive & sleep', 'Longevity & mitochondrial', 'Immune & antimicrobial', 'Bioregulators', 'Skin & cosmetic', 'Other research peptides', 'Blends'];
+    const CATEGORIES = ['GLP-1 & metabolic', 'Healing & repair', 'Growth hormone axis', 'Muscle & growth factors', 'Melanocortin & reproductive', 'Cognitive & sleep', 'Longevity & mitochondrial', 'Immune & antimicrobial', 'Bioregulators', 'Skin & cosmetic', 'Other research peptides', 'Blends', 'Testosterone (oil, ready to inject)'];
     const PRODUCTS = [
         { id: 'custom', name: 'Custom / other', sizes: [] },
         // GLP-1 & metabolic
@@ -710,7 +728,9 @@
         { id: 'b733', cat: 1, name: 'B7-33', sizes: [5, 10] },
         { id: 'pe2228', cat: 1, name: 'PE-22-28', sizes: [10] },
         // Growth hormone axis
-        { id: 'hgh', cat: 2, name: 'HGH (Somatropin)', sizes: [], unit: 'IU' },
+        // HGH vial sizes and 1 mL water per 10-12 IU: dosagetools.com/hgh (somatropin, 3 IU = 1 mg)
+        { id: 'hgh', cat: 2, name: 'HGH (Somatropin, human growth hormone)', sizes: [10, 12, 15, 18, 24, 36], unit: 'IU',
+          ml: { 10: 1, 12: 1, 15: 1.5, 18: 1.5, 24: 2, 36: 3 } },
         { id: 'tesamorelin', cat: 2, name: 'Tesamorelin', sizes: [2, 5, 10], hpl: true },
         { id: 'ipamorelin', cat: 2, name: 'Ipamorelin', sizes: [2, 5, 10] },
         { id: 'cjc1295', cat: 2, name: 'CJC-1295 (no DAC)', sizes: [2, 5] },
@@ -732,6 +752,14 @@
         { id: 'melanotan2', cat: 4, name: 'Melanotan II', sizes: [3, 10], hpl: true },
         { id: 'melanotan1', cat: 4, name: 'Melanotan I (Afamelanotide)', sizes: [10] },
         { id: 'setmelanotide', cat: 4, name: 'Setmelanotide', sizes: [15] },
+        // Testosterone esters come as oil at a fixed strength, so nothing is mixed: the vial total is strength x volume.
+        // Strengths from dosagetools.com/testosterone and the US labels (cypionate 100 and 200 mg/mL; enanthate 200 mg/mL US, 250 mg/mL elsewhere).
+        { id: 'testE', cat: 12, name: 'Testosterone Enanthate', oil: true, sizes: [2500, 2000, 1000],
+          parts: { 2500: '250 mg/mL · 10 mL', 2000: '200 mg/mL · 10 mL', 1000: '200 mg/mL · 5 mL' }, ml: { 2500: 10, 2000: 10, 1000: 5 } },
+        { id: 'testC', cat: 12, name: 'Testosterone Cypionate', oil: true, sizes: [2000, 1000, 2500],
+          parts: { 2000: '200 mg/mL · 10 mL', 1000: '100 mg/mL · 10 mL', 2500: '250 mg/mL · 10 mL' }, ml: { 2000: 10, 1000: 10, 2500: 10 } },
+        { id: 'testP', cat: 12, name: 'Testosterone Propionate', oil: true, sizes: [1000],
+          parts: { 1000: '100 mg/mL · 10 mL' }, ml: { 1000: 10 } },
         { id: 'hcg', cat: 4, name: 'HCG', sizes: [2000, 5000, 10000], unit: 'IU', hpl: true },
         { id: 'hmg', cat: 4, name: 'HMG (Menotropin)', sizes: [75, 750], unit: 'IU' },
         { id: 'kisspeptin', cat: 4, name: 'Kisspeptin-10', sizes: [5, 10] },
@@ -807,6 +835,26 @@
     // Reference protocols as published by the World Peptide Association (worldpeptideassociation.com, compound
     // table, checked Dec 2026): [amount per dose, unit, frequency], copied as given. "each peptide" means the
     // amount of every peptide in the blend. WPA gives no duration or cycle length.
+    // Products with several reference protocols. The amount is where to start (the low end of each range).
+    const T_SRC = 'Endocrine Society guideline (2010) for testosterone enanthate/cypionate; the label allows 50-400 mg every 2-4 weeks.';
+    const REF_PROTOCOLS = {
+        hgh: [
+            { label: 'Anti-aging / wellness', amount: 1, unit: 'IU', freq: '5 on 2 off', range: '1-2 IU a day, daily or 5 days on / 2 off', src: 'dosagetools.com/hgh' },
+            { label: 'Fat loss', amount: 1, unit: 'IU', freq: 'twice daily', range: '2-4 IU a day, split AM/PM (1 IU twice a day to start)', src: 'dosagetools.com/hgh' },
+            { label: 'Muscle building', amount: 2, unit: 'IU', freq: 'twice daily', range: '4-6 IU a day, split doses (2 IU twice a day to start)', src: 'dosagetools.com/hgh' },
+            { label: 'Medical: adult GH deficiency', amount: 0.6, unit: 'IU', freq: 'before bed', range: 'start 0.2-0.3 mg (0.6-0.9 IU) a day aged 30-60; 0.4-0.5 mg under 30; 0.1-0.2 mg over 60', src: 'AACE 2019 adult GHD guideline' }
+        ],
+        testE: [
+            { label: 'Weekly', amount: 75, unit: 'mg', freq: 'weekly', range: '75-100 mg once a week', src: T_SRC },
+            { label: 'Split twice a week', amount: 40, unit: 'mg', freq: 'twice weekly', range: 'the weekly total split in two, e.g. 2 x 40-50 mg', src: 'dosagetools.com/testosterone' },
+            { label: 'Every 2 weeks', amount: 150, unit: 'mg', freq: 'every 2 weeks', range: '150-200 mg every 2 weeks', src: T_SRC }
+        ],
+        testP: [
+            { label: '3 times a week', amount: 25, unit: 'mg', freq: '3 times weekly', range: '10-50 mg 2-3 times a week (short ester, needs frequent shots)', src: 'testosterone propionate references (no current US label)' },
+            { label: 'Every other day', amount: 25, unit: 'mg', freq: 'every other day', range: '10-50 mg every other day', src: 'testosterone propionate references (no current US label)' }
+        ]
+    };
+    REF_PROTOCOLS.testC = REF_PROTOCOLS.testE;
     const WPA_PROTOCOLS = {
         'bpc157': [250, 'mcg', 'twice daily'],
         'tb500': [2, 'mg', 'twice weekly'],
@@ -967,7 +1015,8 @@
             $('rPerUnit').innerHTML = round(r.perUnit, 2) + ` <small>${baseLabel()}</small>`;
             $('rDoses').textContent = round(r.dosesPerVial, 1);
             drawSyringe(r.units);
-            if (r.units > state.syringe) alerts.push(['err', `Needs ${round(r.units, 1)} units, more than the ${state.syringe}-unit syringe holds. Use a larger syringe, less water, or split the dose.`]);
+            const oil = (PRODUCTS.find(x => x.id === $('peptide').value) || {}).oil;
+            if (r.units > state.syringe) alerts.push(['err', oil ? `Needs ${round(r.volume, 2)} mL (${round(r.units, 1)} units), more than the ${state.syringe}-unit syringe holds. Use a 3 mL syringe or split the dose.` : `Needs ${round(r.units, 1)} units, more than the ${state.syringe}-unit syringe holds. Use a larger syringe, less water, or split the dose.`]);
             else if (r.units < 2) alerts.push(['warn', 'Under 2 units is hard to measure accurately. More water gives a weaker concentration.']);
             if (r.dosesPerVial < 1) alerts.push(['err', 'The dose is larger than the whole vial.']);
             if (Math.abs(r.units - Math.round(r.units)) > 0.05 && r.units <= state.syringe) {
@@ -1468,6 +1517,83 @@
 
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+    // ---------- Backup & restore ----------
+    const BACKUP_APP = 'hpl-peptides-calculator';
+    const LOG_KEY_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+    const TIME_RE = /^\d{2}:\d{2}$/;
+    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+    function backupProtocols() {
+        const list = loadAll();
+        if (!list.length) return toast('No saved protocols to back up yet.');
+        const data = { app: BACKUP_APP, version: 1, exported: new Date().toISOString(), protocols: list };
+        shareOrDownload(`hpl-peptides-backup-${fmtISO(today())}.json`, JSON.stringify(data, null, 1), 'application/json');
+        try { localStorage.setItem('hpl_last_backup', new Date().toISOString()); } catch (e) { /* ignore */ }
+        renderBackupInfo();
+    }
+    // Keep only known fields with sensible values, so a damaged or edited file can't break the app.
+    function cleanProtocol(x) {
+        if (!x || typeof x !== 'object') return null;
+        const n = (v, d, min, max) => { const f = parseFloat(v); return isFinite(f) ? Math.min(max, Math.max(min, f)) : d; };
+        const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+        const p = {
+            id: /^[A-Za-z0-9_-]{1,40}$/.test(x.id) ? x.id : null,
+            name: str(x.name, 120).trim(),
+            peptide: PRODUCTS.some(q => q.id === x.peptide) ? x.peptide : 'custom',
+            vialAmount: n(x.vialAmount, 5, 0, 1e6), vialUnit: x.vialUnit === 'IU' ? 'IU' : 'mg',
+            waterVol: n(x.waterVol, 2, 0, 100),
+            dose: n(x.dose, 250, 0, 1e7), doseUnit: ['mcg', 'mg', 'IU'].includes(x.doseUnit) ? x.doseUnit : 'mcg',
+            syringe: [30, 50, 100].includes(+x.syringe) ? +x.syringe : 100,
+            startDate: DATE_RE.test(x.startDate) ? x.startDate : fmtISO(today()),
+            doseTimes: Math.round(n(x.doseTimes, 1, 1, 3)),
+            times: (Array.isArray(x.times) ? x.times : []).filter(t => TIME_RE.test(t)).slice(0, 3),
+            freq: ['daily', 'eod', 'everyN', 'weekdays', '5on2off'].includes(x.freq) ? x.freq : 'daily',
+            everyN: Math.round(n(x.everyN, 3, 1, 365)),
+            weekdays: (Array.isArray(x.weekdays) ? x.weekdays : []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6),
+            durationVal: Math.round(n(x.durationVal, 8, 1, 3650)),
+            durationUnit: ['weeks', 'days', 'doses'].includes(x.durationUnit) ? x.durationUnit : 'weeks',
+            cycleOn: !!x.cycleOn, offWeeks: Math.round(n(x.offWeeks, 4, 0, 520)), cycles: Math.round(n(x.cycles, 2, 1, 20)),
+            titrateOn: !!x.titrateOn, titStep: n(x.titStep, 250, 0, 1e7), titEvery: Math.round(n(x.titEvery, 4, 1, 520)), titMax: n(x.titMax, 1000, 0, 1e7),
+            discardDays: Math.round(n(x.discardDays, 28, 1, 3650)),
+            log: {}, active: x.active !== false
+        };
+        if (p.vialUnit === 'IU') p.doseUnit = 'IU'; else if (p.doseUnit === 'IU') p.doseUnit = 'mcg';
+        if (x.log && typeof x.log === 'object') Object.keys(x.log).forEach(k => { if (LOG_KEY_RE.test(k) && x.log[k]) p.log[k] = true; });
+        return p;
+    }
+    function restoreProtocols(text) {
+        let data;
+        try { data = JSON.parse(text); } catch (e) { return toast('That file is not an HPL Peptides backup.'); }
+        const items = Array.isArray(data) ? data : data && data.app === BACKUP_APP && Array.isArray(data.protocols) ? data.protocols : null;
+        if (!items) return toast('That file is not an HPL Peptides backup.');
+        const list = loadAll();
+        const same = (a, b) => JSON.stringify(Object.assign({}, a, { active: true })) === JSON.stringify(Object.assign({}, b, { active: true }));
+        let added = 0, skipped = 0, bad = 0;
+        items.slice(0, 500).forEach(raw => {
+            const p = cleanProtocol(raw);
+            if (!p) { bad++; return; }
+            const existing = p.id && list.find(x => x.id === p.id);
+            if (existing && same(cleanProtocol(existing), p)) { skipped++; return; }
+            if (existing || !p.id) {
+                // Same protocol changed since the backup, or no id: keep both rather than overwrite anything.
+                p.id = newId();
+                if (existing) p.name = (p.name || 'Protocol') + ' (restored)';
+            }
+            list.push(p); added++;
+        });
+        saveAll(list); renderSaveState(); renderDoses();
+        const parts = [];
+        if (added) parts.push(`${added} protocol${added === 1 ? '' : 's'} restored`);
+        if (skipped) parts.push(`${skipped} already here`);
+        if (bad) parts.push(`${bad} could not be read`);
+        toast(parts.join(' · ') || 'Nothing to restore in that file.');
+        $('backupInfo').textContent = parts.join(' · ') + (added ? '. Nothing was deleted or overwritten.' : '');
+    }
+    function renderBackupInfo() {
+        let last = null; try { last = localStorage.getItem('hpl_last_backup'); } catch (e) { /* ignore */ }
+        const n = loadAll().length;
+        $('backupInfo').textContent = `${n} saved protocol${n === 1 ? '' : 's'}.` + (last ? ` Last backup: ${fmtLong(new Date(last))}.` : ' No backup made on this phone yet.');
+    }
+
     // ---------- Export ----------
     async function shareOrDownload(name, content, type) {
         if (NATIVE) {
@@ -1550,6 +1676,7 @@
     }
     function syncChips() {
         const p = PRODUCTS.find(x => x.id === $('peptide').value) || PRODUCTS[0];
+        $('peptide').dataset.last = p.id;
         const unit = p.unit || 'mg';
         $('vialSizeField').classList.toggle('hidden', !p.sizes.length);
         $('vialChips').innerHTML = p.sizes.map(v => {
@@ -1562,7 +1689,12 @@
         if (p.id !== 'custom' && !p.sizes.length) notes.push('No standard vial size listed: enter the amount from your vial label');
         if (p.unit === 'IU') notes.push('Measured in IU (international units)');
         if (p.id === 'custom') notes.push('★ = in the HPL Peptides catalogue. Sizes are typical; always check your vial label.');
+        if (p.oil) notes.push('Oil at a fixed strength: pick the strength and vial size from the label. Nothing is mixed.');
+        if (p.id === 'hgh') notes.push('Mix with 1 mL bac water per 10-12 IU (filled in when you pick a size). 3 IU = 1 mg.');
         $('pepNote').textContent = notes.join(' · ');
+        $('vialAmountLbl').textContent = p.oil ? 'Testosterone in vial (total)' : 'Peptide in vial';
+        $('waterLbl').textContent = p.oil ? 'Oil in vial' : 'Bac water';
+        $('waterChips').classList.toggle('hidden', !!p.oil);
         renderProto();
         document.querySelectorAll('#waterChips .chip').forEach(c => c.classList.toggle('active', parseFloat(c.dataset.v) === num('waterVol')));
         document.querySelectorAll('#syringeChips .chip').forEach(c => c.classList.toggle('active', parseInt(c.dataset.v, 10) === state.syringe));
@@ -1578,6 +1710,9 @@
             case 'weekly': return { freq: 'everyN', everyN: 7, times: ['08:00'] };
             case 'twice weekly': return { freq: 'weekdays', weekdays: [1, 4], times: ['08:00'] };
             case 'monthly': return { freq: 'everyN', everyN: 30, times: ['08:00'] };
+            case 'every 2 weeks': return { freq: 'everyN', everyN: 14, times: ['08:00'] };
+            case '3 times weekly': return { freq: 'weekdays', weekdays: [1, 3, 5], times: ['08:00'] };
+            case '5 on 2 off': return { freq: '5on2off', times: ['22:00'] };
         }
         return null;
     }
@@ -1594,8 +1729,36 @@
         const wholeVial = !!p.blend && p.sizes.length > 0 && inVialUnit !== null && inVialUnit >= Math.min(...p.sizes);
         return { amount, unit, freq, each, total, count, wholeVial, sched: protoSchedule(freq) };
     }
+    function renderRef(p) {
+        const list = p && REF_PROTOCOLS[p.id];
+        $('refBox').classList.toggle('hidden', !list);
+        if (!list) return;
+        $('refList').innerHTML = list.map((r, i) => `<div class="ref-item"><div><strong>${escapeHtml(r.label)}: ${r.amount} ${r.unit} · ${escapeHtml(r.freq)}</strong><span class="muted">${escapeHtml(r.range)} · ${escapeHtml(r.src)}</span></div><button class="btn sm primary" data-ref="${i}">Use</button></div>`).join('');
+        $('refNote').textContent = (p.oil ? 'Oil, ready to inject: no mixing. Doses over 100 units (1 mL) need a 3 mL syringe. ' : 'Start low and adjust with your prescriber. ')
+            + 'Reference only, not medical advice. ' + (p.id === 'hgh' ? 'HGH is a prescription medicine (3 IU = 1 mg).' : 'Testosterone is a prescription medicine.');
+    }
+    function applyRef(i) {
+        const p = PRODUCTS.find(x => x.id === $('peptide').value);
+        const r = p && REF_PROTOCOLS[p.id] && REF_PROTOCOLS[p.id][i];
+        if (!r) return;
+        $('dose').value = r.amount;
+        $('doseUnit').value = r.unit;
+        const sc = protoSchedule(r.freq);
+        if (sc) {
+            $('freq').value = sc.freq;
+            if (sc.everyN) $('everyN').value = sc.everyN;
+            if (sc.weekdays) state.weekdays = sc.weekdays.slice();
+            $('doseTimes').value = String(sc.times.length);
+            state.times = sc.times.concat(state.times).slice(0, 3);
+        }
+        if (p.oil && num('discardDays') < 365) $('discardDays').value = 365;
+        syncChips(); syncVisibility(); renderTimes(); renderWeekdays(); renderCalc();
+        state.calMonth = null; buildSchedule(); saveDraft();
+        toast(`${r.label}: amount and schedule filled in`);
+    }
     function renderProto() {
         const p = PRODUCTS.find(x => x.id === $('peptide').value);
+        renderRef(p);
         const w = protoFor(p);
         $('protoBox').classList.toggle('hidden', !w);
         if (!w) return;
@@ -1650,7 +1813,7 @@
         document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
         document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
         $('screenTitle').textContent = $('screen-' + name).dataset.title;
-        if (name === 'saved') renderSaved();
+        if (name === 'saved') { renderSaved(); renderBackupInfo(); }
         window.scrollTo(0, 0);
         if (history.replaceState) history.replaceState(null, '', '#' + name);
     }
@@ -1835,9 +1998,18 @@
 
         $('peptide').addEventListener('change', () => {
             const p = PRODUCTS.find(x => x.id === $('peptide').value);
+            const prev = PRODUCTS.find(x => x.id === $('peptide').dataset.last);
+            if (prev && prev.oil && p && !p.oil) {
+                // Leaving an oil: put back peptide-sized defaults so 100 mg doses and year-long vials don't carry over.
+                if (num('discardDays') === 365) $('discardDays').value = 28;
+                if ($('doseUnit').value === 'mg' && num('dose') >= 10) { $('dose').value = 250; $('doseUnit').value = 'mcg'; }
+            }
             if (p && p.id !== 'custom') {
                 $('vialUnit').value = p.unit || 'mg';
                 if (p.sizes.length && !p.sizes.includes(num('vialAmount'))) $('vialAmount').value = p.sizes[0];
+                if (p.ml && p.ml[num('vialAmount')]) $('waterVol').value = p.ml[num('vialAmount')];
+                if (!p.oil && !p.ml && num('waterVol') > 5) $('waterVol').value = 2;
+                if (p.oil) { $('doseUnit').value = 'mg'; if (num('discardDays') < 365) $('discardDays').value = 365; }
                 syncDoseUnits();
             }
             syncChips(); renderCalc();
@@ -1846,8 +2018,12 @@
         $('vialUnit').addEventListener('change', () => { syncDoseUnits(); syncChips(); renderCalc(); });
         $('vialChips').addEventListener('click', e => {
             const c = e.target.closest('.chip'); if (!c) return;
-            $('vialAmount').value = c.dataset.v; syncChips(); renderCalc();
+            $('vialAmount').value = c.dataset.v;
+            const p = PRODUCTS.find(x => x.id === $('peptide').value);
+            if (p && p.ml && p.ml[c.dataset.v]) $('waterVol').value = p.ml[c.dataset.v];
+            syncChips(); renderCalc();
         });
+        $('refList').addEventListener('click', e => { const b = e.target.closest('[data-ref]'); if (b) applyRef(+b.dataset.ref); });
         ['vialAmount', 'waterVol', 'dose'].forEach(id => $(id).addEventListener('input', () => { syncChips(); renderCalc(); }));
         $('doseUnit').addEventListener('change', renderCalc);
         $('waterChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $('waterVol').value = c.dataset.v; syncChips(); renderCalc(); });
@@ -1899,6 +2075,16 @@
         $('exportCsv').addEventListener('click', exportCsv);
 
         $('saveProtocol').addEventListener('click', () => saveCurrent(false));
+        $('backupBtn').addEventListener('click', backupProtocols);
+        $('restoreBtn').addEventListener('click', () => { $('restoreFile').value = ''; $('restoreFile').click(); });
+        $('restoreFile').addEventListener('change', () => {
+            const f = $('restoreFile').files[0]; if (!f) return;
+            if (f.size > 5e6) return toast('That file is too large to be a backup.');
+            const rd = new FileReader();
+            rd.onload = () => restoreProtocols(String(rd.result));
+            rd.onerror = () => toast('Could not read that file.');
+            rd.readAsText(f);
+        });
         $('saveAsNew').addEventListener('click', () => saveCurrent(true));
         $('newProtocol').addEventListener('click', () => { setView('current'); applyProtocol({ startDate: fmtISO(today()) }); switchTab('calc'); toast('New protocol'); });
 

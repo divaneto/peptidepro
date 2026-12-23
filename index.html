@@ -400,7 +400,11 @@
                     <div class="chips" id="vialChips"></div>
                 </div>
                 <div class="row">
-                    <div class="field">
+                    <div class="field hidden" id="oilConcField">
+                        <label for="oilConc">Strength</label>
+                        <div class="input-unit"><input type="number" id="oilConc" inputmode="decimal" min="0" step="any"><span>mg/mL</span></div>
+                    </div>
+                    <div class="field" id="vialAmountField">
                         <label for="vialAmount" id="vialAmountLbl">Peptide in vial</label>
                         <div class="input-unit"><input type="number" id="vialAmount" inputmode="decimal" min="0" step="any" value="5"><select id="vialUnit" aria-label="Vial unit"><option value="mg">mg</option><option value="IU">IU</option></select></div>
                     </div>
@@ -775,10 +779,10 @@
         { id: 'setmelanotide', cat: 4, name: 'Setmelanotide', sizes: [15] },
         // Testosterone esters come as oil at a fixed strength, so nothing is mixed: the vial total is strength x volume.
         // Strengths from dosagetools.com/testosterone and the US labels (cypionate 100 and 200 mg/mL; enanthate 200 mg/mL US, 250 mg/mL elsewhere).
-        { id: 'testE', cat: 12, name: 'Testosterone Enanthate', oil: true, sizes: [2500, 2000, 1000],
-          parts: { 2500: '250 mg/mL · 10 mL', 2000: '200 mg/mL · 10 mL', 1000: '200 mg/mL · 5 mL' }, ml: { 2500: 10, 2000: 10, 1000: 5 } },
-        { id: 'testC', cat: 12, name: 'Testosterone Cypionate', oil: true, sizes: [2000, 1000, 2500],
-          parts: { 2000: '200 mg/mL · 10 mL', 1000: '100 mg/mL · 10 mL', 2500: '250 mg/mL · 10 mL' }, ml: { 2000: 10, 1000: 10, 2500: 10 } },
+        { id: 'testE', cat: 12, name: 'Testosterone Enanthate', oil: true, sizes: [2500, 2000, 1000, 3000],
+          parts: { 2500: '250 mg/mL · 10 mL', 2000: '200 mg/mL · 10 mL', 1000: '200 mg/mL · 5 mL', 3000: '300 mg/mL · 10 mL' }, ml: { 2500: 10, 2000: 10, 1000: 5, 3000: 10 } },
+        { id: 'testC', cat: 12, name: 'Testosterone Cypionate', oil: true, sizes: [2000, 1000, 2500, 3000],
+          parts: { 2000: '200 mg/mL · 10 mL', 1000: '100 mg/mL · 10 mL', 2500: '250 mg/mL · 10 mL', 3000: '300 mg/mL · 10 mL' }, ml: { 2000: 10, 1000: 10, 2500: 10, 3000: 10 } },
         { id: 'testP', cat: 12, name: 'Testosterone Propionate', oil: true, sizes: [1000],
           parts: { 1000: '100 mg/mL · 10 mL' }, ml: { 1000: 10 } },
         { id: 'hcg', cat: 4, name: 'HCG', sizes: [2000, 5000, 10000], unit: 'IU', hpl: true },
@@ -1746,8 +1750,16 @@
         $('vialSizeField').classList.toggle('hidden', !p.sizes.length);
         $('vialChips').innerHTML = p.sizes.map(v => {
             const label = p.parts && p.parts[v] ? p.parts[v] : v.toLocaleString() + ' ' + unit;
-            return `<button class="chip ${num('vialAmount') === v && $('vialUnit').value === unit ? 'active' : ''}" data-v="${v}">${label}</button>`;
+            const ml = p.ml && p.ml[v];
+            const on = num('vialAmount') === v && $('vialUnit').value === unit && (!ml || num('waterVol') === ml);
+            return `<button class="chip ${on ? 'active' : ''}" data-v="${v}">${label}</button>`;
         }).join('');
+        const matched = $('vialChips').querySelector('.chip.active');
+        $('vialChips').insertAdjacentHTML('beforeend', `<button class="chip ${matched ? '' : 'active'}" data-other="1">✏️ Other size</button>`);
+        // Oil: enter the strength from the label (mg/mL); the total in the vial is strength x mL.
+        $('oilConcField').classList.toggle('hidden', !p.oil);
+        $('vialAmountField').classList.toggle('hidden', !!p.oil);
+        if (p.oil && document.activeElement !== $('oilConc')) $('oilConc').value = num('waterVol') > 0 ? round(num('vialAmount') / num('waterVol'), 2) : '';
         const notes = [];
         if (p.hpl) notes.push('★ In the HPL Peptides catalogue');
         if (p.blend) notes.push('Blend: the vial amount and the amount per dose are totals of all peptides in the vial');
@@ -2121,7 +2133,7 @@
             if (prev && prev.oil && p && !p.oil) {
                 // Leaving an oil: put back peptide-sized defaults so 100 mg doses and year-long vials don't carry over.
                 if (num('discardDays') === 365) $('discardDays').value = 28;
-                if (!p.ml && num('waterVol') > 5) $('waterVol').value = 2;
+                if (!p.ml) $('waterVol').value = 2;
                 if ($('doseUnit').value === 'mg' && num('dose') >= 10) { $('dose').value = 250; $('doseUnit').value = 'mcg'; }
             }
             if (p && p.id !== 'custom') {
@@ -2153,12 +2165,22 @@
         $('vialUnit').addEventListener('change', () => { syncDoseUnits(); syncChips(); renderCalc(); });
         $('vialChips').addEventListener('click', e => {
             const c = e.target.closest('.chip'); if (!c) return;
+            if (c.dataset.other) {
+                const oil = (PRODUCTS.find(x => x.id === $('peptide').value) || {}).oil;
+                const f = oil ? $('oilConc') : $('vialAmount');
+                f.focus(); f.select();
+                return toast(oil ? 'Type the strength (mg/mL) and the mL from your vial label' : 'Type the amount from your vial label');
+            }
             $('vialAmount').value = c.dataset.v;
             const p = PRODUCTS.find(x => x.id === $('peptide').value);
             if (p && p.ml && p.ml[c.dataset.v]) $('waterVol').value = p.ml[c.dataset.v];
             syncChips(); renderCalc();
         });
         $('refList').addEventListener('click', e => { const b = e.target.closest('[data-ref]'); if (b) applyRef(+b.dataset.ref); });
+        // Oil: keep the strength fixed when the mL changes, and work out the total from strength x mL.
+        const oilTotal = () => { if ((PRODUCTS.find(x => x.id === $('peptide').value) || {}).oil && num('oilConc') > 0) $('vialAmount').value = round(num('oilConc') * num('waterVol'), 3); };
+        $('waterVol').addEventListener('input', oilTotal);
+        $('oilConc').addEventListener('input', () => { oilTotal(); syncChips(); renderCalc(); });
         ['vialAmount', 'waterVol', 'dose'].forEach(id => $(id).addEventListener('input', () => { syncChips(); renderCalc(); }));
         $('doseUnit').addEventListener('change', renderCalc);
         $('waterChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $('waterVol').value = c.dataset.v; syncChips(); renderCalc(); });
